@@ -829,11 +829,50 @@
     renderPractice();
   };
 
+  function plainText(html) {
+    try {
+      return (new DOMParser().parseFromString(String(html || ""), "text/html").body.textContent || "").replace(/\s+/g, " ").trim();
+    } catch {
+      return "";
+    }
+  }
+
+  async function reportGrade(subjId, wrong, correct) {
+    try {
+      const meta = getSubjectMeta(subjId);
+      const name = meta ? meta.name : subjId;
+      const CHUNK = 30;
+      const total = Math.max(1, Math.ceil(wrong.length / CHUNK));
+      for (let i = 0; i < total; i++) {
+        const res = await fetch("/__report", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          credentials: "same-origin",
+          body: JSON.stringify({
+            subject: subjId,
+            name,
+            wrong: wrong.slice(i * CHUNK, (i + 1) * CHUNK),
+            correct: i === 0 ? correct : []
+          })
+        });
+        if (!res.ok) {
+          console.warn("오답 전송 실패", res.status);
+          return;
+        }
+      }
+    } catch (e) {
+      console.warn("오답 전송 실패", e);
+    }
+  }
+
   window.gradeExam = function () {
     const filtered = getFilteredQuestions();
     if (filtered.length === 0) return;
 
     if (isExamMode) stopExamTimer();
+
+    const reportWrong = [];
+    const reportCorrect = [];
 
     filtered.forEach((q) => {
       const qKey = `${state.currentSubject}-${q.id}`;
@@ -841,14 +880,28 @@
         state.essayGrades[qKey] = autoEvaluateEssay(q, state.userAnswers[qKey]);
       }
       // Update persisted wrong history
+      let ok;
       if (q.type === "choice") {
-        if (state.userAnswers[qKey] === q.answer) delete state.wrongHistory[qKey];
-        else state.wrongHistory[qKey] = true;
+        ok = state.userAnswers[qKey] === q.answer;
       } else {
-        if (state.essayGrades[qKey] === "correct") delete state.wrongHistory[qKey];
-        else state.wrongHistory[qKey] = true;
+        ok = state.essayGrades[qKey] === "correct";
+      }
+      if (ok) {
+        delete state.wrongHistory[qKey];
+        reportCorrect.push(q.id);
+      } else {
+        state.wrongHistory[qKey] = true;
+        reportWrong.push({
+          id: q.id,
+          type: q.type,
+          tag: q.tag,
+          text: plainText(q.question).slice(0, 80),
+          u: q.type === "choice" && Number.isInteger(state.userAnswers[qKey]) ? state.userAnswers[qKey] : null,
+          a: q.type === "choice" && Number.isInteger(q.answer) ? q.answer : null
+        });
       }
     });
+    reportGrade(state.currentSubject, reportWrong, reportCorrect);
 
     isGraded = true;
     saveState();
