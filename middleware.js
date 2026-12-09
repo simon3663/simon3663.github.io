@@ -5,6 +5,10 @@ export const config = {
 const MAX_ATTEMPTS = 3;      // 최대 허용 횟수 (3회)
 const BLOCK_SECONDS = 10800; // 차단 유지 시간 (3시간)
 const ASSET_PASS_SECONDS = 1800; // 페이지 통과 후 css/js/이미지 등 부속 파일 허용 시간 (30분)
+const REPORT_PASS_SECONDS = 21600; // 오답 기록 전송 허용 시간 (6시간)
+const WRONG_TTL_SECONDS = 1209600;  // 기기별 오답 기록 보관 (14일)
+const SUBJECT_ORDER = ['korean', 'social', 'math', 'science', 'english'];
+const CIRCLE_NUMS = ['①', '②', '③', '④', '⑤'];
 
 // ─────────────────────────────────────────────
 // 기기 단위 차단 (시크릿 모드·쿠키 삭제로 우회 불가)
@@ -42,11 +46,14 @@ async function getServerState(deviceKey) {
   const out = await redisPipeline([
     ['GET', `pw:fail:${deviceKey}`],
     ['TTL', `pw:block:${deviceKey}`],
+    ['GET', `pw:reset:${deviceKey}`],
+    ['GET', 'pw:reset:all'],
   ]);
-  if (!out || out.length < 2) return null;
+  if (!out || out.length < 4) return null;
   const fails = parseInt(out[0]?.result ?? '0', 10) || 0;
   const ttl = Number(out[1]?.result ?? -2);
-  return { failCount: fails, blockedRemaining: ttl > 0 ? ttl : 0 };
+  const resetAt = Math.max(parseInt(out[2]?.result ?? '0', 10) || 0, parseInt(out[3]?.result ?? '0', 10) || 0);
+  return { failCount: fails, blockedRemaining: ttl > 0 ? ttl : 0, resetAt };
 }
 
 // ─────────────────────────────────────────────
@@ -126,8 +133,36 @@ function describeClient(req) {
 
 async function getAdminState() {
   const redisOn = hasRedis();
-  const state = { redisOn, maintenance: await isMaintenance(), devices: [], totalFails: null };
+  const state = { redisOn, maintenance: await isMaintenance(), devices: [], totalFails: null, wrongDevices: [] };
   if (!redisOn) return state;
+
+  const waKeys = await scanKeys('wa:*');
+  if (waKeys.length) {
+    const waOut = await redisPipeline(waKeys.map((k) => ['HGETALL', k]));
+    waKeys.forEach((k, i) => {
+      const arr = waOut?.[i]?.result;
+      if (!Array.isArray(arr)) return;
+      let meta = '';
+      const items = [];
+      for (let j = 0; j + 1 < arr.length; j += 2) {
+        if (arr[j] === '__meta') { meta = arr[j + 1]; continue; }
+        try { items.push({ key: arr[j], ...JSON.parse(arr[j + 1]) }); } catch {}
+      }
+      if (!items.length) return;
+      const subjects = {};
+      items.forEach((it) => {
+        const sid = String(it.key).split(':')[0];
+        (subjects[sid] = subjects[sid] || { id: sid, name: it.n || sid, items: [] }).items.push(it);
+      });
+      const list = Object.values(subjects).sort((a, b) => {
+        const ia = SUBJECT_ORDER.indexOf(a.id), ib = SUBJECT_ORDER.indexOf(b.id);
+        return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib);
+      });
+      list.forEach((s) => s.items.sort((a, b) => (parseInt(a.i, 10) || 0) - (parseInt(b.i, 10) || 0)));
+      state.wrongDevices.push({ id: k.split(':').pop(), meta, total: items.length, subjects: list });
+    });
+    state.wrongDevices.sort((a, b) => b.total - a.total);
+  }
 
   const failKeys = await scanKeys('pw:fail:*');
   const blockKeys = await scanKeys('pw:block:*');
@@ -203,18 +238,83 @@ async function handleAdmin(req, isHttps, cookies) {
     if (action === 'maintenance_off') await redisPipeline([['SET', 'site:maintenance', '0']]);
     if (action === 'unblock') {
       const id = String(form.get('id') || '').replace(/[^a-f0-9]/gi, '');
-      if (id) await redisPipeline([['DEL', `pw:fail:${id}`], ['DEL', `pw:block:${id}`], ['DEL', `pw:meta:${id}`]]);
+      if (id) {
+        await redisPipeline([
+          ['DEL', `pw:fail:${id}`], ['DEL', `pw:block:${id}`], ['DEL', `pw:meta:${id}`],
+          ['SET', `pw:reset:${id}`, String(Math.floor(Date.now() / 1000)), 'EX', String(BLOCK_SECONDS + 60)],
+        ]);
+      }
+    }
+    if (action === 'wa_clear') {
+      const id = String(form.get('id') || '').replace(/[^a-f0-9]/gi, '');
+      if (id) await redisPipeline([['DEL', `wa:${id}`]]);
+    }
+    if (action === 'wa_clear_all') {
+      const keys = await scanKeys('wa:*');
+      if (keys.length) await redisPipeline(keys.map((k) => ['DEL', k]));
     }
     if (action === 'reset_all') {
       const keys = [...(await scanKeys('pw:fail:*')), ...(await scanKeys('pw:block:*')), ...(await scanKeys('pw:meta:*'))];
       if (keys.length) await redisPipeline(keys.map((k) => ['DEL', k]));
-      await redisPipeline([['SET', 'pw:stat:total_fail', '0']]);
+      await redisPipeline([
+        ['SET', 'pw:stat:total_fail', '0'],
+        ['SET', 'pw:reset:all', String(Math.floor(Date.now() / 1000)), 'EX', String(BLOCK_SECONDS + 60)],
+      ]);
     }
     return redirect();
   }
 
   if (!authed) return htmlResponse(getAdminLoginHtml(''), 401);
   return htmlResponse(getAdminDashboardHtml(await getAdminState()));
+}
+
+async function handleReport(req, password, cookies) {
+  const reportToken = await sha256Hex(`report:${password}`);
+  if (cookies.get('report_pass') !== reportToken) return new Response(null, { status: 403 });
+  if (!hasRedis()) return new Response(null, { status: 204 });
+
+  let body;
+  try {
+    const txt = await req.text();
+    if (txt.length > 60000) return new Response(null, { status: 413 });
+    body = JSON.parse(txt);
+  } catch {
+    return new Response(null, { status: 400 });
+  }
+
+  const subj = String(body.subject || '').replace(/[^a-z0-9_-]/gi, '').slice(0, 20);
+  if (!subj) return new Response(null, { status: 400 });
+  const name = String(body.name || subj).slice(0, 20);
+  const cleanId = (v) => String(v ?? '').replace(/[^\w-]/g, '').slice(0, 12);
+  const now = Math.floor(Date.now() / 1000);
+  const key = `wa:${await getDeviceKey(req, password)}`;
+
+  const wrong = Array.isArray(body.wrong) ? body.wrong.slice(0, 200) : [];
+  const correct = Array.isArray(body.correct) ? body.correct.slice(0, 200) : [];
+
+  const hset = [];
+  wrong.forEach((w) => {
+    const id = cleanId(w?.id);
+    if (!id) return;
+    hset.push(`${subj}:${id}`, JSON.stringify({
+      n: name,
+      i: id,
+      y: w.type === 'essay' ? 'essay' : 'choice',
+      t: String(w.text || '').slice(0, 120),
+      u: Number.isInteger(w.u) ? w.u : null,
+      a: Number.isInteger(w.a) ? w.a : null,
+      g: String(w.tag || '').slice(0, 12),
+      ts: now,
+    }));
+  });
+  const del = correct.map((id) => cleanId(id)).filter(Boolean).map((id) => `${subj}:${id}`);
+
+  const cmds = [];
+  if (hset.length) cmds.push(['HSET', key, ...hset]);
+  if (del.length) cmds.push(['HDEL', key, ...del]);
+  cmds.push(['HSET', key, '__meta', describeClient(req)], ['EXPIRE', key, String(WRONG_TTL_SECONDS)]);
+  await redisPipeline(cmds);
+  return new Response(null, { status: 204 });
 }
 
 // 주소창 이동·새로고침·iframe 처럼 '페이지' 자체를 요청하는지 판별
@@ -278,6 +378,7 @@ export default async function middleware(req) {
   // 관리자 페이지 (/admin)
   const pathname = url.pathname.replace(/\/+$/, '') || '/';
   if (pathname === '/admin') return handleAdmin(req, isHttps, cookies);
+  if (pathname === '/__report' && req.method === 'POST') return handleReport(req, password, cookies);
 
   const oneTimeToken = await sha256Hex(`once:${password}`);
   const assetToken = await sha256Hex(`asset:${password}`);
@@ -304,6 +405,19 @@ export default async function middleware(req) {
 
   let blockedUntil = parseInt(cookies.get('blocked_until') || '0', 10);
   let failCount = parseInt(cookies.get('fail_count') || '0', 10);
+  const failAt = parseInt(cookies.get('fail_at') || '0', 10);
+
+  // 관리자가 해제한 뒤에는, 해제 이전에 발급된 차단·오답 쿠키를 무시하고 삭제
+  let staleCookies = false;
+  if (server && server.resetAt > 0 && failAt <= server.resetAt && (blockedUntil > 0 || failCount > 0)) {
+    blockedUntil = 0;
+    failCount = 0;
+    staleCookies = true;
+  }
+  const clearStale = (h) => {
+    if (!staleCookies) return;
+    ['blocked_until', 'fail_count', 'fail_at'].forEach((n) => h.append('Set-Cookie', buildCookie(n, '', 0, isHttps)));
+  };
 
   // 쿠키 기준 차단 시간이 지났다면 초기화
   if (blockedUntil > 0 && nowSec >= blockedUntil) {
@@ -330,6 +444,7 @@ export default async function middleware(req) {
       await redisPipeline([['SET', `pw:block:${deviceKey}`, '1', 'EX', String(BLOCK_SECONDS)]]);
     }
     headers.append('Set-Cookie', buildCookie('blocked_until', String(blockedUntil), remainingSec, isHttps));
+    headers.append('Set-Cookie', buildCookie('fail_at', String(nowSec), remainingSec, isHttps));
     return new Response(getBlockedHtml(remainingSec), { status: 403, headers });
   }
 
@@ -346,6 +461,8 @@ export default async function middleware(req) {
     });
     response.headers.append('Set-Cookie', buildCookie('site_once', '', 0, isHttps));
     response.headers.append('Set-Cookie', buildCookie('asset_pass', assetToken, ASSET_PASS_SECONDS, isHttps));
+    response.headers.append('Set-Cookie', buildCookie('report_pass', await sha256Hex(`report:${password}`), REPORT_PASS_SECONDS, isHttps));
+    clearStale(response.headers);
     return response;
   }
 
@@ -367,6 +484,7 @@ export default async function middleware(req) {
       headers.append('Set-Cookie', buildCookie('site_once', oneTimeToken, 5, isHttps));
       headers.append('Set-Cookie', buildCookie('fail_count', '0', 0, isHttps));
       headers.append('Set-Cookie', buildCookie('blocked_until', '0', 0, isHttps));
+      headers.append('Set-Cookie', buildCookie('fail_at', '0', 0, isHttps));
       return new Response(null, { status: 303, headers });
     }
 
@@ -385,7 +503,9 @@ export default async function middleware(req) {
     const headers = new Headers();
     headers.set('Content-Type', 'text/html; charset=utf-8');
     headers.set('Cache-Control', 'no-store');
+    clearStale(headers);
     headers.append('Set-Cookie', buildCookie('fail_count', String(failCount), BLOCK_SECONDS, isHttps));
+    headers.append('Set-Cookie', buildCookie('fail_at', String(nowSec), BLOCK_SECONDS, isHttps));
 
     if (isNowBlocked) {
       await redisPipeline([['SET', `pw:block:${deviceKey}`, '1', 'EX', String(BLOCK_SECONDS)]]);
@@ -398,10 +518,9 @@ export default async function middleware(req) {
   }
 
   // 4. 기본 상태: 비밀번호 입력 화면 표시
-  return new Response(getLoginHtml(false, MAX_ATTEMPTS - failCount), {
-    status: 401,
-    headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' },
-  });
+  const loginHeaders = new Headers({ 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+  clearStale(loginHeaders);
+  return new Response(getLoginHtml(false, MAX_ATTEMPTS - failCount), { status: 401, headers: loginHeaders });
 }
 
 function getLoginHtml(isError, remaining) {
@@ -969,6 +1088,16 @@ function getAdminShell(title, bodyHtml) {
     .meta { color: #8b97b3; font-size: 0.78rem; word-break: break-all; }
     .err { color: #fca5a5; margin-bottom: 10px; font-size: 0.86rem; }
     form { display: inline; }
+    details { border-top: 1px solid #1d2742; padding: 8px 0; }
+    details > summary { cursor: pointer; font-weight: 600; font-size: 0.88rem; list-style-position: inside; }
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 4px; }
+    .chip { padding: 3px 10px; border-radius: 999px; background: #1a2340; border: 1px solid #2c3858; font-size: 0.78rem; font-weight: 600; }
+    .chip b { color: #fca5a5; margin-left: 4px; }
+    ul.wq { list-style: none; margin: 8px 0 4px; }
+    ul.wq li { padding: 7px 0; border-bottom: 1px dashed #1d2742; font-size: 0.82rem; line-height: 1.5; }
+    ul.wq .qn { color: #93c5fd; font-weight: 700; margin-right: 6px; }
+    ul.wq .ans { color: #8b97b3; font-size: 0.76rem; display: block; }
+    .dev { border: 1px solid #222c47; border-radius: 11px; padding: 12px 14px; margin-top: 10px; background: #0f1527; }
   </style>
 </head>
 <body><div class="wrap">${bodyHtml}</div></body>
@@ -1038,13 +1167,46 @@ function getAdminDashboardHtml(st) {
     </div>`;
   }
 
+  let wrongCard = '';
+  if (st.redisOn) {
+    const fmtAns = (it) => {
+      if (it.y === 'essay') return '서술형';
+      const mine = it.u == null ? '미응답' : (CIRCLE_NUMS[it.u] || it.u + 1);
+      const ans = it.a == null ? '?' : (CIRCLE_NUMS[it.a] || it.a + 1);
+      return `내 답 ${mine} / 정답 ${ans}`;
+    };
+    const devs = st.wrongDevices.map((d) => `
+      <div class="dev">
+        <div class="row">
+          <div><code>${esc(d.id.slice(0, 8))}</code> <span class="pill warn">오답 ${d.total}문항</span><div class="meta">${esc(d.meta || '정보 없음')}</div></div>
+          <form method="POST" action="/admin" onsubmit="return confirm('이 기기의 오답 기록을 삭제할까요?')"><input type="hidden" name="action" value="wa_clear" /><input type="hidden" name="id" value="${esc(d.id)}" /><button>기록 삭제</button></form>
+        </div>
+        <div class="chips">${d.subjects.map((s) => `<span class="chip">${esc(s.name)}<b>${s.items.length}</b></span>`).join('')}</div>
+        ${d.subjects.map((s) => `
+          <details>
+            <summary>${esc(s.name)} · 틀린 문제 ${s.items.length}개</summary>
+            <ul class="wq">${s.items.map((it) => `<li><span class="qn">#${esc(it.i)}</span>${it.g ? `<span class="meta">[${esc(it.g)}] </span>` : ''}${esc(it.t || '(문제 내용 없음)')}<span class="ans">${esc(fmtAns(it))}</span></li>`).join('')}</ul>
+          </details>`).join('')}
+      </div>`).join('');
+    wrongCard = `
+    <div class="card">
+      <div class="row" style="margin-bottom:4px;">
+        <h2 style="margin:0;">기기별 · 교과별 틀린 문제</h2>
+        <form method="POST" action="/admin" onsubmit="return confirm('모든 기기의 오답 기록을 삭제할까요?')"><input type="hidden" name="action" value="wa_clear_all" /><button class="danger">전체 삭제</button></form>
+      </div>
+      <p class="muted">각 기기에서 채점할 때마다 갱신됩니다. 다시 풀어 맞히면 목록에서 빠집니다.</p>
+      ${st.wrongDevices.length ? devs : '<p class="muted" style="margin-top:10px;">아직 채점 기록이 없습니다.</p>'}
+    </div>`;
+  }
+
   return getAdminShell('관리자', `
     <div class="top">
       <h1>관리자 대시보드</h1>
       <form method="POST" action="/admin"><input type="hidden" name="action" value="logout" /><button>로그아웃</button></form>
     </div>
     ${maintenanceCard}
-    ${failCard}`);
+    ${failCard}
+    ${wrongCard}`);
 }
 
 function getMaintenanceHtml() {
