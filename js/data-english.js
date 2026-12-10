@@ -1,13 +1,3 @@
-
-
-
-
-
-
-
-
-
-
 window.EXAM_DATA = window.EXAM_DATA || {};
 
 window.EXAM_DATA.english = {
@@ -125,23 +115,16 @@ window.EXAM_DATA.english = {
         options: ["Three times a week.", "For two hours.", "At the school gym.", "With my best friend.", "Because it is fun."],
         answer: 0,
         explanation: "'How often ~?'은 빈도를 묻는 의문문이므로 '일주일에 세 번(Three times a week)'이 알맞습니다."
+    },     {
+        id: 10,
+        tag: "최다 빈출",
+        type: "choice",
+        points: 3,
+        question: "다음 단어의 영영풀이가 바르지 않은 것은?",
+        options: ["volunteer: a person doing work without pay", "recycle: to treat used materials so they can be used again", "destination: the place someone plans to visit", "ancient: belonging to the present or future", "tradition: a belief or custom passed down from the past"],
+        answer: 3,
+        explanation: "ancient는 현재나 미래가 아니라 아주 오래전의, 고대의라는 뜻입니다.",
     }, {
-    "id": 10,
-    "tag": "최다 빈출",
-    "type": "choice",
-    "points": 3,
-    "question": "다음 단어의 영영풀이가 바르지 않은 것은?",
-    "options": [
-        "volunteer: a person doing work without pay",
-        "recycle: to treat used materials so they can be used again",
-        "destination: the place someone plans to visit",
-        "ancient: belonging to the present or future",
-        "tradition: a belief or custom passed down from the past"
-    ],
-    "answer": 3,
-    "explanation": "ancient는 현재나 미래가 아니라 아주 오래전의, 고대의라는 뜻입니다.",
-    "passage": ""
-}, {
         id: 11,
         tag: "최다 빈출",
         type: "choice",
@@ -278,23 +261,17 @@ window.EXAM_DATA.english = {
         options: ["①", "②", "③", "④", "⑤"],
         answer: 3,
         explanation: "어디에 사시는지('Where do they live?') 물었는데 '어제 방문했다'고 답한 ④가 어색합니다."
+    },     {
+        id: 25,
+        tag: "최다 빈출",
+        type: "choice",
+        points: 3,
+        question: "다음 빈칸에 들어갈 말로 어법상 가장 적절한 것은?",
+        passage: "My brother _________ soccer after school every day.",
+        options: ["play", "plays", "playing", "to play", "played"],
+        answer: 1,
+        explanation: "주어 My brother는 3인칭 단수이고 현재의 반복적인 일을 나타내므로 동사에 -s를 붙인 plays가 알맞습니다.",
     }, {
-    "id": 25,
-    "tag": "최다 빈출",
-    "type": "choice",
-    "points": 3,
-    "question": "다음 빈칸에 들어갈 말로 어법상 가장 적절한 것은?",
-    "passage": "My brother _________ soccer after school every day.",
-    "options": [
-        "play",
-        "plays",
-        "playing",
-        "to play",
-        "played"
-    ],
-    "answer": 1,
-    "explanation": "주어 My brother는 3인칭 단수이고 현재의 반복적인 일을 나타내므로 동사에 -s를 붙인 plays가 알맞습니다."
-}, {
         id: 26,
         tag: "최다 빈출",
         type: "choice",
@@ -415,23 +392,16 @@ window.EXAM_DATA.english = {
         options: ["An accident happened yesterday.", "Tom broke the window.", "Shakespeare wrote Hamlet.", "People speak English in Canada.", "My mother made this cake."],
         answer: 0,
         explanation: "happen(발생하다)은 목적어를 갖지 않는 자동사이므로 수동태(was happened)로 쓸 수 없습니다."
+    },     {
+        id: 39,
+        tag: "최다 오답",
+        type: "choice",
+        points: 3,
+        question: "다음 중 동명사를 목적어로 취하는 동사가 쓰인 문장은?",
+        options: ["I enjoy listening to music.", "I decided to join the club.", "She hopes to visit Jeju.", "We plan to study together.", "He wants to buy a new bag."],
+        answer: 0,
+        explanation: "enjoy는 목적어로 동명사(-ing)를 취하므로 listening이 알맞습니다.",
     }, {
-    "id": 39,
-    "tag": "최다 오답",
-    "type": "choice",
-    "points": 3,
-    "question": "다음 중 동명사를 목적어로 취하는 동사가 쓰인 문장은?",
-    "options": [
-        "I enjoy listening to music.",
-        "I decided to join the club.",
-        "She hopes to visit Jeju.",
-        "We plan to study together.",
-        "He wants to buy a new bag."
-    ],
-    "answer": 0,
-    "explanation": "enjoy는 목적어로 동명사(-ing)를 취하므로 listening이 알맞습니다.",
-    "passage": ""
-}, {
         id: 40,
         tag: "최다 오답",
         type: "choice",
@@ -599,16 +569,16 @@ window.EXAM_DATA.english = {
         options: ["I fell asleep during the movie.", "I fell asleep while the movie.", "She called me during I was cooking.", "He stayed in London for three weeks ago.", "We talked during two hours."],
         answer: 0,
         explanation: "'during + 특정 기간 명사(the movie)', 'for + 숫자 시간(two hours)', 'while + 주어+동사'가 원칙입니다."
+    },     {
+        id: 58,
+        tag: "최다 오답",
+        type: "essay",
+        points: 3,
+        question: "[논술형 4] 다음 우리말을 괄호 안의 단어를 활용하여 영어 문장으로 쓰시오.",
+        passage: "나는 어제 도서관에서 친구를 만났다. (met / my friend / at the library / yesterday)",
+        modelAnswer: "I met my friend at the library yesterday.",
+        explanation: "과거의 일을 나타내므로 met를 사용하여 과거 시제 문장을 완성합니다.",
     }, {
-    "id": 58,
-    "tag": "최다 오답",
-    "type": "essay",
-    "points": 3,
-    "question": "[논술형 4] 다음 우리말을 괄호 안의 단어를 활용하여 영어 문장으로 쓰시오.",
-    "passage": "나는 어제 도서관에서 친구를 만났다. (met / my friend / at the library / yesterday)",
-    "modelAnswer": "I lost the watch which(또는 that) my grandfather gave to me.",
-    "explanation": "과거의 일을 나타내므로 met를 사용하여 과거 시제 문장을 완성합니다."
-}, {
         id: 59,
         tag: "최다 오답",
         type: "essay",
@@ -628,23 +598,17 @@ window.EXAM_DATA.english = {
         explanation: "가주어 It + is + impossible + 의미상 주어(for him) + 진주어(to solve the problem) 구조로 작성합니다."
     },
     // === 61 ~ 90: 킬러 문제 (30문항) ===
-    {
-    "id": 61,
-    "tag": "킬러 문제",
-    "type": "choice",
-    "points": 4,
-    "question": "다음 글의 밑줄 친 (A)~(E) 중 어법상 틀린 것을 고르시오.",
-    "passage": "Yesterday, I (A) <u>go</u> to the park. I (B) <u>met</u> my friend there. We (C) <u>played</u> badminton and (D) <u>had</u> a great time. We (E) <u>came</u> home before dinner.",
-    "options": [
-        "(A)",
-        "(B)",
-        "(C)",
-        "(D)",
-        "(E)"
-    ],
-    "answer": 0,
-    "explanation": "Yesterday가 있으므로 과거형 went를 써야 합니다."
-}, {
+        {
+        id: 61,
+        tag: "킬러 문제",
+        type: "choice",
+        points: 4,
+        question: "다음 글의 밑줄 친 (A)~(E) 중 어법상 틀린 것을 고르시오.",
+        passage: "Yesterday, I (A) <u>go</u> to the park. I (B) <u>met</u> my friend there. We (C) <u>played</u> badminton and (D) <u>had</u> a great time. We (E) <u>came</u> home before dinner.",
+        options: ["(A)", "(B)", "(C)", "(D)", "(E)"],
+        answer: 0,
+        explanation: "Yesterday가 있으므로 과거형 went를 써야 합니다.",
+    }, {
         id: 62,
         tag: "킬러 문제",
         type: "choice",
@@ -721,39 +685,26 @@ window.EXAM_DATA.english = {
         options: ["①", "②", "③", "④", "⑤"],
         answer: 4,
         explanation: "화폐 대신 가치 있는 물건을 돈으로 쓰기 시작했다는 문장(④ 뒤) 다음에 구체적 예시(조개껍데기, 소금, 카카오콩)가 오는 ⑤가 가장 적절합니다."
+    },     {
+        id: 70,
+        tag: "킬러 문제",
+        type: "choice",
+        points: 4,
+        question: "다음 중 to부정사의 쓰임이 나머지 넷과 다른 하나는?",
+        options: ["I want to be a doctor.", "She decided to take a walk.", "He hopes to visit London.", "We need to finish our homework.", "I got up early to catch the bus."],
+        answer: 4,
+        explanation: "①~④의 to부정사는 동사의 목적어이고, ⑤는 목적을 나타내는 부사적 용법입니다.",
+    },     {
+        id: 71,
+        tag: "킬러 문제",
+        type: "choice",
+        points: 4,
+        question: "다음 문장에서 어법상 어색한 부분을 바르게 고친 것은?",
+        passage: "She can sings very well.",
+        options: ["can sings → can sing", "can → cans", "very → much", "well → good", "sings → singing"],
+        answer: 0,
+        explanation: "조동사 can 뒤에는 동사원형이 오므로 sings를 sing으로 고칩니다.",
     }, {
-    "id": 70,
-    "tag": "킬러 문제",
-    "type": "choice",
-    "points": 4,
-    "question": "다음 중 to부정사의 쓰임이 나머지 넷과 다른 하나는?",
-    "options": [
-        "I want to be a doctor.",
-        "She decided to take a walk.",
-        "He hopes to visit London.",
-        "We need to finish our homework.",
-        "I got up early to catch the bus."
-    ],
-    "answer": 4,
-    "explanation": "①~④의 to부정사는 동사의 목적어이고, ⑤는 목적을 나타내는 부사적 용법입니다.",
-    "passage": ""
-}, {
-    "id": 71,
-    "tag": "킬러 문제",
-    "type": "choice",
-    "points": 4,
-    "question": "다음 문장에서 어법상 어색한 부분을 바르게 고친 것은?",
-    "passage": "She can sings very well.",
-    "options": [
-        "can sings → can sing",
-        "can → cans",
-        "very → much",
-        "well → good",
-        "sings → singing"
-    ],
-    "answer": 0,
-    "explanation": "조동사 can 뒤에는 동사원형이 오므로 sings를 sing으로 고칩니다."
-}, {
         id: 72,
         tag: "킬러 문제",
         type: "choice",
@@ -923,16 +874,16 @@ window.EXAM_DATA.english = {
         passage: "(1) Remember to post the letter.\n(2) Remember posting the letter.",
         modelAnswer: "(1)은 '(앞으로) 그 편지를 부쳐야 할 것을 기억해라'라는 뜻이고, (2)는 '(과거에) 그 편지를 부쳤던 것을 기억해라'라는 뜻이다.",
         explanation: "remember + to부정사(미래 할 일) vs remember + 동명사(과거 한 일)의 의미 차이를 명확히 구별합니다."
-    }, {
-    "id": 90,
-    "tag": "킬러 문제",
-    "type": "essay",
-    "points": 4,
-    "question": "[논술형 9] 다음 문장에서 어법상 틀린 곳 두 군데를 찾아 바르게 고쳐 전체 문장을 다시 쓰시오.",
-    "passage": "He don’t likes playing basketball.",
-    "modelAnswer": "She is one of the smartest students who have ever studied at this school.",
-    "explanation": "주어 He에 맞게 don’t를 doesn’t로 고치고, 조동사 does 뒤의 likes를 동사원형 like로 고칩니다. 정답: He doesn’t like playing basketball."
-},
+    },     {
+        id: 90,
+        tag: "킬러 문제",
+        type: "essay",
+        points: 4,
+        question: "[논술형 9] 다음 문장에서 어법상 틀린 곳 두 군데를 찾아 바르게 고쳐 전체 문장을 다시 쓰시오.",
+        passage: "He don’t likes playing basketball.",
+        modelAnswer: "He doesn't like playing basketball.",
+        explanation: "주어 He에 맞게 don’t를 doesn’t로 고치고, 조동사 does 뒤의 likes를 동사원형 like로 고칩니다. 정답: He doesn’t like playing basketball.",
+    },
     // === 91 ~ 105: 추가 변형 (15문항) ===
     {
         id: 91,
@@ -973,23 +924,17 @@ window.EXAM_DATA.english = {
         options: ["clean", "cleanly", "cleaning", "to clean", "cleanedly"],
         answer: 0,
         explanation: "'keep + 목적어 + 목적격 보어(형용사)' 5형식 구문이므로 형용사 'clean'이 알맞습니다."
+    },     {
+        id: 95,
+        tag: "추가 변형",
+        type: "choice",
+        points: 3,
+        question: "다음 빈칸에 들어갈 말로 어법상 가장 적절한 것은?",
+        options: ["clean", "cleans", "is cleaned", "cleaning", "to clean"],
+        answer: 2,
+        explanation: "교실은 청소를 당하는 대상이므로 수동태 be동사+과거분사 형태인 is cleaned가 알맞습니다.",
+        passage: "The classroom ______ every day.",
     }, {
-    "id": 95,
-    "tag": "추가 변형",
-    "type": "choice",
-    "points": 3,
-    "question": "다음 빈칸에 들어갈 말로 어법상 가장 적절한 것은?",
-    "options": [
-        "clean",
-        "cleans",
-        "is cleaned",
-        "cleaning",
-        "to clean"
-    ],
-    "answer": 2,
-    "explanation": "교실은 청소를 당하는 대상이므로 수동태 be동사+과거분사 형태인 is cleaned가 알맞습니다.",
-    "passage": "The classroom ______ every day."
-}, {
         id: 96,
         tag: "추가 변형",
         type: "choice",
@@ -1066,16 +1011,16 @@ window.EXAM_DATA.english = {
         options: ["제안하기", "사과하기", "거절하기", "감사하기", "허락 구하기"],
         answer: 0,
         explanation: "'Why don't you + 동사원형?'은 상대방에게 '~하는 게 어때?'라고 제안·권유하는 표현입니다."
+    },     {
+        id: 104,
+        tag: "추가 변형",
+        type: "essay",
+        points: 4,
+        question: "[논술형 10-추가] 우리말과 같은 뜻이 되도록 괄호 안의 단어를 바르게 배열하여 영작하시오.",
+        passage: "그녀는 매일 아침 버스를 탄다. (takes / the bus / every morning / she)",
+        modelAnswer: "I have a friend who can speak three foreign languages.",
+        explanation: "주어 She 다음에 동사 takes, 목적어 the bus, 시간 표현 every morning 순서로 씁니다. 정답: She takes the bus every morning.",
     }, {
-    "id": 104,
-    "tag": "추가 변형",
-    "type": "essay",
-    "points": 4,
-    "question": "[논술형 10-추가] 우리말과 같은 뜻이 되도록 괄호 안의 단어를 바르게 배열하여 영작하시오.",
-    "passage": "그녀는 매일 아침 버스를 탄다. (takes / the bus / every morning / she)",
-    "modelAnswer": "I have a friend who can speak three foreign languages.",
-    "explanation": "주어 She 다음에 동사 takes, 목적어 the bus, 시간 표현 every morning 순서로 씁니다. 정답: She takes the bus every morning."
-}, {
         id: 105,
         tag: "추가 변형",
         type: "essay",
@@ -1086,6 +1031,3 @@ window.EXAM_DATA.english = {
         explanation: "과거 시제에 맞추어 'so + 형용사(tired) + that + 주어 + couldn't + 동사원형'으로 배열합니다."
     }]
 };
-
-
-
