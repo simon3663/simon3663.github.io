@@ -303,6 +303,20 @@
   // =========================================================
   // Study Notes (단권화 필기 노트)
   // =========================================================
+  function appendStudyNoteCards(containerEl, cards) {
+    cards.forEach((cardData) => {
+      const card = document.createElement("article");
+      card.className = "note-card";
+      card.innerHTML = `
+        <div class="note-card-header">
+          <h3 class="note-card-title">${cardData.title}</h3>
+        </div>
+        <div class="note-card-body">${cardData.html}</div>
+      `;
+      containerEl.appendChild(card);
+    });
+  }
+
   function renderNotes() {
     const subjId = state.currentSubject;
     const meta = getSubjectMeta(subjId);
@@ -318,8 +332,10 @@
 
     const tabsEl = document.getElementById("notes-chapter-tabs");
     const containerEl = document.getElementById("notes-container");
+    const printContainerEl = document.getElementById("notes-print-container");
     tabsEl.innerHTML = "";
     containerEl.innerHTML = "";
+    printContainerEl.innerHTML = "";
 
     chapters.forEach((ch) => {
       const btn = document.createElement("button");
@@ -337,17 +353,7 @@
     const activeChapter = chapters.find((c) => c.tabId === activeTabId) || chapters[0];
     if (!activeChapter) return;
 
-    activeChapter.cards.forEach((cardData) => {
-      const card = document.createElement("article");
-      card.className = "note-card";
-      card.innerHTML = `
-        <div class="note-card-header">
-          <h3 class="note-card-title">${cardData.title}</h3>
-        </div>
-        <div class="note-card-body">${cardData.html}</div>
-      `;
-      containerEl.appendChild(card);
-    });
+    appendStudyNoteCards(containerEl, activeChapter.cards);
 
     containerEl.querySelectorAll(".cloze").forEach((el) => {
       el.title = "클릭하여 정답 확인";
@@ -372,9 +378,25 @@
   };
 
   window.printStudyNotes = function () {
+    const chapters = window.GOCHON_META.studyNotes[state.currentSubject] || [];
+    const printContainerEl = document.getElementById("notes-print-container");
+    printContainerEl.innerHTML = "";
+    chapters.forEach((chapter) => {
+      const chapterEl = document.createElement("section");
+      chapterEl.className = "note-print-chapter";
+      const heading = document.createElement("h2");
+      heading.className = "note-print-chapter-title";
+      heading.innerText = chapter.tabLabel;
+      chapterEl.appendChild(heading);
+      appendStudyNoteCards(chapterEl, chapter.cards);
+      printContainerEl.appendChild(chapterEl);
+    });
+    printContainerEl.classList.remove("hidden");
     document.body.classList.add("notes-print-mode");
     window.onafterprint = () => {
       document.body.classList.remove("notes-print-mode");
+      printContainerEl.classList.add("hidden");
+      printContainerEl.innerHTML = "";
       window.onafterprint = null;
     };
     window.print();

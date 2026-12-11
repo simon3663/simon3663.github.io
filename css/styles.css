@@ -1418,6 +1418,22 @@ body.blind-mode .cloze.revealed {
   body.notes-print-mode #view-notes {
     display: block !important;
   }
+  body.notes-print-mode #notes-container {
+    display: none !important;
+  }
+  body.notes-print-mode #notes-print-container {
+    display: block !important;
+  }
+  body.notes-print-mode .note-print-chapter + .note-print-chapter {
+    margin-top: 8mm;
+    padding-top: 4mm;
+    border-top: 1.5pt solid #9ca3af;
+  }
+  body.notes-print-mode .note-print-chapter-title {
+    margin: 0 0 5mm;
+    font-size: 14pt;
+    color: #000000;
+  }
   body.notes-print-mode .notes-toolbar {
     display: block !important;
     padding: 0 0 8mm !important;
@@ -1471,6 +1487,11 @@ body.blind-mode .cloze.revealed {
     background: #f3f4f6 !important;
   }
   body.notes-print-mode .cloze {
+    color: #000000 !important;
+    background: transparent !important;
+    border-bottom: 1px solid #000000 !important;
+  }
+  body.blind-mode.notes-print-mode .cloze:not(.revealed) {
     color: #000000 !important;
     background: transparent !important;
     border-bottom: 1px solid #000000 !important;
