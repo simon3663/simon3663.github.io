@@ -1402,4 +1402,113 @@ body.blind-mode .cloze.revealed {
   body.print-clean-mode textarea {
     color: transparent !important;
   }
+
+  body.notes-print-mode .app-header,
+  body.notes-print-mode #view-home,
+  body.notes-print-mode #view-practice,
+  body.notes-print-mode #view-review,
+  body.notes-print-mode .note-tabs,
+  body.notes-print-mode .notes-toolbar button {
+    display: none !important;
+  }
+  body.notes-print-mode .main-shell {
+    max-width: none !important;
+    padding: 0 !important;
+  }
+  body.notes-print-mode #view-notes {
+    display: block !important;
+  }
+  body.notes-print-mode .notes-toolbar {
+    display: block !important;
+    padding: 0 0 8mm !important;
+    margin: 0 0 6mm !important;
+    border: 0 !important;
+    border-bottom: 1.5pt solid #111827 !important;
+    border-radius: 0 !important;
+    background: #ffffff !important;
+    box-shadow: none !important;
+  }
+  body.notes-print-mode #notes-title {
+    font-size: 19pt !important;
+    color: #000000 !important;
+  }
+  body.notes-print-mode #notes-subtitle {
+    font-size: 9pt !important;
+    color: #374151 !important;
+  }
+  body.notes-print-mode .note-card {
+    padding: 0 0 5mm !important;
+    margin: 0 0 6mm !important;
+    border: 0 !important;
+    border-bottom: 0.75pt solid #9ca3af !important;
+    border-radius: 0 !important;
+    background: #ffffff !important;
+    box-shadow: none !important;
+    break-inside: auto;
+  }
+  body.notes-print-mode .note-card-title,
+  body.notes-print-mode .note-subhead,
+  body.notes-print-mode .note-card-body {
+    color: #000000 !important;
+  }
+  body.notes-print-mode .note-card-title {
+    font-size: 12pt !important;
+  }
+  body.notes-print-mode .note-card-body {
+    font-size: 9.5pt !important;
+    line-height: 1.5 !important;
+  }
+  body.notes-print-mode .note-table {
+    font-size: 8.5pt !important;
+    border-radius: 0 !important;
+  }
+  body.notes-print-mode .note-table th,
+  body.notes-print-mode .note-table td {
+    padding: 4pt 5pt !important;
+    border-color: #9ca3af !important;
+  }
+  body.notes-print-mode .note-table th {
+    background: #f3f4f6 !important;
+  }
+  body.notes-print-mode .cloze {
+    color: #000000 !important;
+    background: transparent !important;
+    border-bottom: 1px solid #000000 !important;
+  }
+
+  body.print-answer-key-only #exam-paper-wrapper {
+    display: block !important;
+    min-height: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+    box-shadow: none !important;
+  }
+  body.print-answer-key-only #exam-paper-wrapper > header,
+  body.print-answer-key-only #questions-paper-container,
+  body.print-answer-key-only #exam-paper-wrapper > footer {
+    display: none !important;
+  }
+  body.print-answer-key-only #print-quick-answer-key {
+    display: block !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+  }
+  body.print-answer-key-only #print-quick-answer-key > div:first-child {
+    font-size: 20pt !important;
+    margin-bottom: 8mm !important;
+    padding-bottom: 4mm;
+    border-bottom: 1.5pt solid #111827;
+  }
+  body.print-answer-key-only #quick-answer-grid {
+    grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
+    gap: 3mm !important;
+    font-size: 11pt !important;
+  }
+  body.print-answer-key-only #quick-answer-grid > div {
+    justify-content: flex-start !important;
+    padding: 3mm !important;
+    border-color: #9ca3af !important;
+    break-inside: avoid;
+  }
 }

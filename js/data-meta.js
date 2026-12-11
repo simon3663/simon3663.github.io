@@ -56,7 +56,7 @@ window.GOCHON_META = {
       id: "english",
       name: "영어",
       color: "#e11d48",
-      textbook: "중학교 영어 1 ((주)미래엔 / 대표저자: 최연희)",
+      textbook: "중학교 영어 1 ((주)동아출판 / 대표저자: 윤정미)",
       scope: "교과서 58p~71p, 92p~103p, 108p~119p, 130p~137p, 학습지",
       scopeHtml: "교과서 58p~71p, 92p~103p, 108p~119p, 130p~137p, 학습지",
       choiceCount: 20,

@@ -191,6 +191,9 @@
           <button type="button" class="btn-primary" style="min-height:36px; padding:0 13px; font-size:12.5px;" onclick="switchView('practice')">
             이 과목 문제 풀기 →
           </button>
+          <button type="button" class="btn-secondary" style="min-height:36px; padding:0 13px; font-size:12.5px;" onclick="printStudyNotes()">
+            A4로 인쇄
+          </button>
         </div>
       </div>
 
@@ -341,7 +344,7 @@
         <div id="questions-paper-container" class="exam-columns"></div>
 
         <section id="print-quick-answer-key" class="hidden" style="margin-top:24px; padding-top:12px; border-top:2px solid #111827; font-family:var(--font-sans);">
-          <div style="font-size:12px; font-weight:800; margin-bottom:8px;">빠른 정답표</div>
+          <div id="print-answer-key-heading" style="font-size:12px; font-weight:800; margin-bottom:8px;">빠른 정답표</div>
           <div id="quick-answer-grid" style="display:grid; grid-template-columns:repeat(10,minmax(0,1fr)); gap:4px; font-size:11px;"></div>
         </section>
 
@@ -383,6 +386,10 @@
         <button type="button" class="option-btn" style="flex-direction:column; gap:3px;" onclick="executeA4Print(false)">
           <strong style="font-size:14px;">정답·해설 포함 인쇄</strong>
           <span style="font-size:12px; color:var(--ink-muted);">모든 문항의 정답, 해설, 하단 빠른 정답표를 함께 출력합니다.</span>
+        </button>
+        <button type="button" class="option-btn" style="flex-direction:column; gap:3px;" onclick="executeAnswerKeyPrint()">
+          <strong style="font-size:14px;">답지만 인쇄 (번호 답() 형식)</strong>
+          <span style="font-size:12px; color:var(--ink-muted);">문제와 해설 없이 정답만 A4로 깔끔하게 출력합니다. 예: 1번 답(③)</span>
         </button>
       </div>
       <div style="display:flex; justify-content:flex-end;">

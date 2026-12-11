@@ -371,6 +371,15 @@
     });
   };
 
+  window.printStudyNotes = function () {
+    document.body.classList.add("notes-print-mode");
+    window.onafterprint = () => {
+      document.body.classList.remove("notes-print-mode");
+      window.onafterprint = null;
+    };
+    window.print();
+  };
+
   // =========================================================
   // Practice & Exam Engine
   // =========================================================
@@ -1115,11 +1124,14 @@
     const box = document.getElementById("print-quick-answer-key");
     const grid = document.getElementById("quick-answer-grid");
     if (!box || !grid) return;
+    const heading = document.getElementById("print-answer-key-heading");
+    const answerKeyOnly = document.body.classList.contains("print-answer-key-only");
     if (!(isGraded || forcePrintAnswers)) {
       box.classList.add("hidden");
       return;
     }
     box.classList.remove("hidden");
+    if (heading) heading.innerText = answerKeyOnly ? "정답표" : "빠른 정답표";
     grid.innerHTML = "";
     const isSeq = state.currentTagFilter === "REAL_MOCK" || state.currentTagFilter === "MIXED30";
     questions.forEach((q, idx) => {
@@ -1127,7 +1139,12 @@
       const ans = q.type === "choice" ? CIRCLE_NUMS[q.answer] : "논술";
       const cell = document.createElement("div");
       cell.style.cssText = "display:flex; justify-content:space-between; padding:2px 5px; border:1px solid #d1d5db;";
-      cell.innerHTML = `<span>${label}</span><strong>${ans}</strong>`;
+      if (answerKeyOnly) {
+        cell.style.justifyContent = "flex-start";
+        cell.textContent = `${label} 답(${ans})`;
+      } else {
+        cell.innerHTML = `<span>${label}</span><strong>${ans}</strong>`;
+      }
       grid.appendChild(cell);
     });
   }
@@ -1197,14 +1214,43 @@
     if (cleanOnly) {
       forcePrintAnswers = false;
       document.body.classList.add("print-clean-mode");
+      document.body.classList.remove("print-answer-key-only");
     } else {
       forcePrintAnswers = true;
       document.body.classList.remove("print-clean-mode");
+      document.body.classList.remove("print-answer-key-only");
     }
     renderPractice();
 
     window.onafterprint = () => {
       document.body.classList.remove("print-clean-mode");
+      forcePrintAnswers = false;
+      state.practiceLayout = prevLayout;
+      renderPractice();
+      window.onafterprint = null;
+    };
+
+    setTimeout(() => {
+      try {
+        window.focus();
+        window.print();
+      } catch {
+        showModal("인쇄 안내", "브라우저에서 인쇄 창을 열 수 없습니다. Ctrl+P(Mac은 Cmd+P)를 눌러 인쇄하세요.");
+      }
+    }, 200);
+  };
+
+  window.executeAnswerKeyPrint = function () {
+    closePrintModal();
+    const prevLayout = state.practiceLayout;
+    state.practiceLayout = "paper";
+    forcePrintAnswers = true;
+    document.body.classList.remove("print-clean-mode");
+    document.body.classList.add("print-answer-key-only");
+    renderPractice();
+
+    window.onafterprint = () => {
+      document.body.classList.remove("print-answer-key-only");
       forcePrintAnswers = false;
       state.practiceLayout = prevLayout;
       renderPractice();
