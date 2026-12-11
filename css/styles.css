@@ -1349,6 +1349,21 @@ body.blind-mode .cloze.revealed {
 }
 
 @media print {
+  body.notes-print-mode {
+    --ink: #111827;
+    --ink-secondary: #1f2937;
+    --ink-muted: #4b5563;
+    --line: #9ca3af;
+    --line-strong: #6b7280;
+    --bg-subtle: #f3f4f6;
+    --warn: #92400e;
+    --warn-soft: #fff7ed;
+    --warn-border: #fdba74;
+    --danger: #9f1239;
+    --danger-soft: #fff1f2;
+    --danger-border: #fda4af;
+  }
+
   body {
     background: #ffffff !important;
     color: #000000 !important;
