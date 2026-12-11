@@ -1,0 +1,1884 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>퀴즈링고 (QuizLingo) - AI 스마트 퀴즈 학습기</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&family=Nunito:wght@700;800;900&display=swap" rel="stylesheet">
+    <!-- KaTeX 수식 렌더링 라이브러리 -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js"></script>
+    <style>
+        body {
+            font-family: 'Noto Sans KR', sans-serif;
+            background-color: #f7f9fc;
+            color: #3c3c3c;
+        }
+        .font-display {
+            font-family: 'Nunito', 'Noto Sans KR', sans-serif;
+        }
+
+        /* 듀오링고 스타일 입체 버튼 */
+        .duo-btn {
+            transition: all 0.1s ease;
+            border-bottom-width: 4px;
+        }
+        .duo-btn:active:not(:disabled) {
+            transform: translateY(3px);
+            border-bottom-width: 1px;
+        }
+        .duo-btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        /* 선택지 카드 스타일 */
+        .choice-card {
+            transition: all 0.15s ease;
+            border: 2px solid #e5e7eb;
+            border-bottom-width: 4px;
+        }
+        .choice-card:hover:not(.locked) {
+            background-color: #f3f4f6;
+            border-color: #d1d5db;
+        }
+        .choice-card.selected {
+            background-color: #ddf4ff;
+            border-color: #1cb0f6;
+            color: #1899d6;
+        }
+        .choice-card.correct {
+            background-color: #d7ffb8 !important;
+            border-color: #58cc02 !important;
+            color: #46a302 !important;
+        }
+        .choice-card.wrong {
+            background-color: #ffdfe0 !important;
+            border-color: #ff4b4b !important;
+            color: #ea2b2b !important;
+        }
+
+        /* 로딩 애니메이션 */
+        .bounce-dot {
+            animation: bounceDot 1.4s infinite ease-in-out both;
+        }
+        .bounce-dot:nth-child(1) { animation-delay: -0.32s; }
+        .bounce-dot:nth-child(2) { animation-delay: -0.16s; }
+        @keyframes bounceDot {
+            0%, 80%, 100% { transform: scale(0); }
+            40% { transform: scale(1); }
+        }
+
+        /* 슬라이드 & 팝 애니메이션 */
+        @keyframes popIn {
+            0% { opacity: 0; transform: scale(0.95) translateY(10px); }
+            100% { opacity: 1; transform: scale(1) translateY(0); }
+        }
+        .animate-pop {
+            animation: popIn 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            20%, 60% { transform: translateX(-6px); }
+            40%, 80% { transform: translateX(6px); }
+        }
+        .animate-shake {
+            animation: shake 0.4s ease-in-out;
+        }
+
+        /* 연습장 필기 캔버스 터치 스크롤 방지 */
+        #scratchCanvas {
+            touch-action: none;
+            cursor: crosshair;
+        }
+
+        /* 인쇄 전용 스타일 */
+        @media print {
+            body { background: white !important; }
+            .no-print, #creatorView, #playerView, #completionView, #toast { display: none !important; }
+            #worksheetView { display: block !important; position: static !important; padding: 0 !important; }
+            .worksheet-card { break-inside: avoid; border: 1px solid #d1d5db !important; box-shadow: none !important; }
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col selection:bg-emerald-200 selection:text-emerald-900">
+
+    <!-- Top Navigation Bar (Creator & Worksheet Views) -->
+    <nav id="mainNav" class="bg-white border-b-2 border-gray-200 sticky top-0 z-30 no-print">
+        <div class="max-w-5xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
+            <div class="flex items-center gap-2.5 cursor-pointer" onclick="switchView('creator')">
+                <div class="w-10 h-10 rounded-2xl bg-[#58cc02] border-b-4 border-[#46a302] flex items-center justify-center text-white text-xl shadow-sm">
+                    🦉
+                </div>
+                <div>
+                    <span class="font-display font-black text-xl tracking-tight text-[#58cc02]">QuizLingo</span>
+                    <span class="hidden sm:inline-block ml-1.5 text-xs font-bold bg-emerald-50 text-emerald-600 px-2 py-0.5 rounded-full border border-emerald-200">AI 퀴즈 생성기</span>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-2 sm:gap-3">
+                <div id="engineStatusPill" class="hidden md:flex items-center gap-1.5 bg-gray-100 px-3 py-1.5 rounded-full text-xs font-bold text-gray-600">
+                    <span class="w-2 h-2 rounded-full bg-[#58cc02]"></span>
+                    <span id="activeModelBadge">스마트 AI 엔진 준비됨</span>
+                </div>
+
+                <button id="soundToggleBtn" type="button" title="효과음 켜기/끄기" class="p-2 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-700 transition text-sm font-bold">
+                    🔊
+                </button>
+
+                <button id="openWorksheetNavBtn" type="button" class="hidden px-3 py-2 rounded-xl bg-sky-50 hover:bg-sky-100 text-[#1cb0f6] border border-sky-200 text-xs font-bold transition">
+                    📄 전체 시험지 보기
+                </button>
+            </div>
+        </div>
+    </nav>
+
+    <!-- =====================================================================
+         VIEW 1: KUSE AI STYLE CREATOR STUDIO (퀴즈 생성 스튜디오)
+    ====================================================================== -->
+    <main id="creatorView" class="flex-grow max-w-4xl w-full mx-auto px-4 sm:px-6 py-8 sm:py-10">
+        <!-- Hero Title -->
+        <div class="text-center mb-8 animate-pop">
+            <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-amber-100/80 text-amber-800 text-xs font-bold mb-3 border border-amber-200">
+                <span>✨ API 키 없이 무료로 바로 학습 시작</span>
+            </div>
+            <h1 class="text-3xl sm:text-4xl font-black text-gray-900 tracking-tight mb-2">
+                어떤 내용으로 <span class="text-[#58cc02]">퀴즈</span>를 만들어볼까요?
+            </h1>
+            <p class="text-sm sm:text-base text-gray-500 max-w-xl mx-auto">
+                공부할 지문, 노트 정리, 혹은 문서 파일을 올리면 AI가 핵심 문제를 출제하고 듀오링고처럼 재미있게 학습할 수 있도록 구성해 드립니다.
+            </p>
+        </div>
+
+        <!-- Main Creator Card -->
+        <div class="bg-white rounded-3xl border-2 border-gray-200 shadow-sm overflow-hidden animate-pop">
+            <!-- Input Mode Tabs (Kuse AI Style) -->
+            <div class="flex border-b-2 border-gray-100 bg-gray-50/70 px-4 pt-3 gap-2">
+                <button type="button" id="tabTextBtn" onclick="switchInputTab('text')" class="px-4 py-2.5 rounded-t-2xl text-sm font-bold bg-white text-[#1cb0f6] border-t-2 border-x-2 border-gray-200 -mb-[2px] flex items-center gap-2">
+                    <span>✍️ 텍스트 / 주제 입력</span>
+                </button>
+                <button type="button" id="tabFileBtn" onclick="switchInputTab('file')" class="px-4 py-2.5 rounded-t-2xl text-sm font-bold text-gray-500 hover:text-gray-700 flex items-center gap-2">
+                    <span>📁 파일 업로드 (.txt, .md)</span>
+                </button>
+            </div>
+
+            <div class="p-6 sm:p-8 space-y-6">
+                <!-- Tab 1: Text / Topic Input -->
+                <div id="textInputPanel">
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+                        <label for="referenceText" class="text-sm font-bold text-gray-800">학습할 지문이나 주제를 입력하세요</label>
+                        <div class="flex flex-wrap gap-1.5">
+                            <button type="button" onclick="applyPreset('math')" class="text-xs font-bold px-2.5 py-1 rounded-lg bg-purple-50 hover:bg-purple-100 text-purple-700 border border-purple-200 transition">📐 일차방정식 유사문제</button>
+                            <button type="button" onclick="applyPreset('science')" class="text-xs font-bold px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 transition">🌱 광합성 원리</button>
+                            <button type="button" onclick="applyPreset('history')" class="text-xs font-bold px-2.5 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200 transition">🏛️ 세종대왕과 훈민정음</button>
+                            <button type="button" onclick="applyPreset('coding')" class="text-xs font-bold px-2.5 py-1 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200 transition">💻 AI와 머신러닝</button>
+                        </div>
+                    </div>
+                    <textarea id="referenceText" rows="5" class="w-full p-4 bg-gray-50 border-2 border-gray-200 rounded-2xl focus:bg-white focus:border-[#1cb0f6] outline-none transition text-sm sm:text-base leading-relaxed resize-y" placeholder="개념 지문을 붙여넣거나, 기존 문제(예: 일차방정식, 비례식, 문장제 문제 등)를 넣으면 숫자와 조건을 바꾼 유사 변형 문제를 자동으로 만들어 드립니다!"></textarea>
+                    <div class="flex justify-between items-center mt-1.5 text-xs text-gray-400">
+                        <span>길게 붙여넣을수록 더 정교한 문제가 출제됩니다.</span>
+                        <span id="charCount">0자</span>
+                    </div>
+                </div>
+
+                <!-- Tab 2: File Upload Panel -->
+                <div id="fileInputPanel" class="hidden">
+                    <label id="dropZone" for="fileUploadInput" class="flex flex-col items-center justify-center w-full h-44 border-2 border-dashed border-sky-300 rounded-2xl bg-sky-50/40 hover:bg-sky-50 cursor-pointer transition p-6 text-center">
+                        <div class="w-12 h-12 rounded-2xl bg-sky-100 text-[#1cb0f6] flex items-center justify-center text-2xl mb-2">📄</div>
+                        <p class="text-sm font-bold text-gray-800">클릭하거나 파일을 여기로 드래그하세요</p>
+                        <p class="text-xs text-gray-500 mt-1">지원 형식: TXT, MD, CSV, JSON (최대 50,000자 자동 추출)</p>
+                        <input id="fileUploadInput" type="file" accept=".txt,.md,.csv,.json" class="hidden" />
+                    </label>
+                    <div id="uploadedFileInfo" class="hidden mt-3 p-3 bg-emerald-50 border border-emerald-200 rounded-xl flex items-center justify-between text-xs font-bold text-emerald-800">
+                        <span id="uploadedFileName">파일명.txt</span>
+                        <button type="button" onclick="clearUploadedFile()" class="text-red-500 hover:underline">삭제</button>
+                    </div>
+                </div>
+
+                <!-- Quiz Options Grid -->
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2">
+                    <!-- 문제 유형 -->
+                    <div>
+                        <label for="questionType" class="block text-xs font-extrabold text-gray-500 uppercase tracking-wider mb-1.5">문제 유형</label>
+                        <select id="questionType" class="w-full p-3 bg-white border-2 border-gray-200 rounded-2xl font-bold text-sm text-gray-800 focus:border-[#1cb0f6] outline-none cursor-pointer">
+                            <option value="mixed" selected>🎯 유형 혼합 (추천)</option>
+                            <option value="multiple-choice">🔘 객관식 (4지선다)</option>
+                            <option value="ox-quiz">⭕ OX 퀴즈</option>
+                            <option value="fill-in-blank">📝 빈칸 채우기</option>
+                            <option value="short-answer">✍️ 단답형 / 주관식</option>
+                        </select>
+                    </div>
+
+                    <!-- 난이도 -->
+                    <div>
+                        <label for="difficulty" class="block text-xs font-extrabold text-gray-500 uppercase tracking-wider mb-1.5">난이도</label>
+                        <select id="difficulty" class="w-full p-3 bg-white border-2 border-gray-200 rounded-2xl font-bold text-sm text-gray-800 focus:border-[#1cb0f6] outline-none cursor-pointer">
+                            <option value="쉬움">🌱 쉬움 (기초 다지기)</option>
+                            <option value="보통" selected>🌿 보통 (표준 학습)</option>
+                            <option value="어려움">🔥 어려움 (심화 마스터)</option>
+                        </select>
+                    </div>
+
+                    <!-- 문제 수 -->
+                    <div>
+                        <label for="questionCount" class="block text-xs font-extrabold text-gray-500 uppercase tracking-wider mb-1.5">문항 수</label>
+                        <select id="questionCount" class="w-full p-3 bg-white border-2 border-gray-200 rounded-2xl font-bold text-sm text-gray-800 focus:border-[#1cb0f6] outline-none cursor-pointer">
+                            <option value="3">3문제 (1분 퀵학습)</option>
+                            <option value="5" selected>5문제 (표준 레슨)</option>
+                            <option value="7">7문제 (집중 훈련)</option>
+                            <option value="10">10문제 (완전 정복)</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Optional API Key Accordion -->
+                <details class="bg-gray-50 rounded-2xl border-2 border-gray-200/80 p-3.5">
+                    <summary class="text-xs font-bold text-gray-500 cursor-pointer select-none flex items-center justify-between">
+                        <span>⚙️ 고급 설정: 개인 Gemini API 키 연결 (선택사항)</span>
+                        <span class="text-[#1cb0f6]">펼치기</span>
+                    </summary>
+                    <div class="mt-3 pt-3 border-t border-gray-200 space-y-3">
+                        <p class="text-xs text-gray-500">키가 없어도 내장 엔진으로 바로 작동합니다. 개인 API 키가 있다면 입력 후 모델을 선택할 수 있습니다.</p>
+                        <div class="flex gap-2">
+                            <input type="text" id="apiKeyInput" autocomplete="off" spellcheck="false" class="w-full p-2.5 bg-white border-2 border-gray-200 rounded-xl text-xs focus:border-[#1cb0f6] outline-none" placeholder="AIzaSy... (비워두면 자동 엔진 사용)">
+                            <button id="loadModelsBtn" type="button" class="px-3.5 py-2 bg-sky-100 hover:bg-sky-200 text-[#1899d6] rounded-xl text-xs font-bold whitespace-nowrap transition">
+                                모델 불러오기
+                            </button>
+                        </div>
+                        <div id="modelSelectContainer" class="hidden">
+                            <label for="modelSelect" class="block text-xs font-bold text-gray-600 mb-1">사용할 AI 모델 (입력/출력 토큰)</label>
+                            <select id="modelSelect" class="w-full p-2.5 bg-white border-2 border-gray-200 rounded-xl text-xs font-bold text-gray-800 outline-none"></select>
+                        </div>
+                    </div>
+                </details>
+
+                <!-- Status Alert -->
+                <div id="statusMsg" class="hidden p-3.5 rounded-2xl text-xs font-bold border-2"></div>
+
+                <!-- Primary Duolingo CTA Button -->
+                <button id="generateBtn" type="button" class="duo-btn w-full py-4 px-6 bg-[#58cc02] hover:bg-[#61e002] border-[#46a302] text-white font-display font-black text-lg rounded-2xl shadow-sm flex items-center justify-center gap-2.5">
+                    <span>🚀 퀴즈 생성하고 학습 시작하기</span>
+                </button>
+            </div>
+        </div>
+    </main>
+
+    <!-- =====================================================================
+         VIEW 2: DUOLINGO INTERACTIVE PLAYER (단계별 인터랙티브 학습 모드)
+    ====================================================================== -->
+    <section id="playerView" class="hidden fixed inset-0 bg-white z-40 flex flex-col">
+        <!-- Player Top Bar: Close, Progress Bar, Streak & Hearts -->
+        <div class="max-w-3xl w-full mx-auto px-4 sm:px-6 pt-5 pb-3 flex items-center gap-4">
+            <button type="button" onclick="confirmExitPlayer()" class="text-gray-400 hover:text-gray-600 text-2xl font-bold p-1 transition" title="학습 종료">
+                ✕
+            </button>
+
+            <!-- Duolingo Progress Bar -->
+            <div class="flex-grow h-4 bg-gray-200 rounded-full overflow-hidden relative">
+                <div id="progressBarFill" class="h-full bg-[#58cc02] rounded-full transition-all duration-500 ease-out relative" style="width: 0%">
+                    <div class="absolute top-1 left-2 right-2 h-1 bg-white/30 rounded-full"></div>
+                </div>
+            </div>
+
+            <!-- Streak Badge -->
+            <div id="streakCounter" class="flex items-center gap-1 font-display font-black text-amber-500 text-base">
+                <span>🔥</span>
+                <span id="streakValue">0</span>
+            </div>
+
+            <!-- Hearts Counter -->
+            <div class="flex items-center gap-1 font-display font-black text-[#ff4b4b] text-base">
+                <span>❤️</span>
+                <span id="heartsValue">5</span>
+            </div>
+
+            <!-- Scratchpad Toggle Button -->
+            <button type="button" id="toggleScratchpadBtn" onclick="toggleScratchpad()" class="px-3 py-1.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 border-b-2 border-amber-300 text-xs font-extrabold flex items-center gap-1 transition">
+                <span>📝</span>
+                <span class="hidden sm:inline">연습장</span>
+            </button>
+        </div>
+
+        <!-- Collapsible Scratchpad / Note Drawer -->
+        <div id="playerBodyWrapper" class="flex-grow overflow-y-auto px-4 sm:px-6 py-3">
+            <div id="playerSplitContainer" class="max-w-2xl w-full mx-auto h-full flex flex-col gap-4 transition-all duration-300">
+
+                <!-- Question Stage -->
+                <div id="questionStageWrapper" class="flex-grow flex flex-col justify-center">
+                    <div id="questionStage" class="w-full animate-pop">
+                        <!-- Question Type Pill & Number -->
+                        <div class="flex items-center gap-2 mb-3">
+                            <span id="playerQNumber" class="px-3 py-1 rounded-full bg-purple-100 text-purple-700 text-xs font-extrabold">문제 1 / 5</span>
+                            <span id="playerQTypeBadge" class="px-3 py-1 rounded-full bg-sky-100 text-[#1899d6] text-xs font-extrabold">객관식</span>
+                        </div>
+
+                        <!-- Mascot + Question Bubble -->
+                        <div class="flex items-start gap-3.5 mb-5">
+                            <div class="w-11 h-11 rounded-2xl bg-emerald-100 border-2 border-emerald-200 flex items-center justify-center text-2xl flex-shrink-0 mt-1">
+                                🦉
+                            </div>
+                            <div class="bg-white border-2 border-gray-200 rounded-2xl p-4 sm:p-5 shadow-sm flex-grow">
+                                <h2 id="playerQuestionText" class="text-base sm:text-lg font-bold text-gray-900 leading-relaxed whitespace-pre-line">
+                                    질문 내용이 여기에 표시됩니다.
+                                </h2>
+                            </div>
+                        </div>
+
+                        <!-- Interactive Answer Area -->
+                        <div id="playerAnswerArea" class="space-y-3">
+                            <!-- Choices or Input injected dynamically -->
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Scratchpad / Note Panel (Side-by-side on desktop, neatly stacked on mobile) -->
+                <div id="scratchpadPanel" class="hidden w-full lg:w-[440px] flex-shrink-0 animate-pop">
+                    <div class="bg-amber-50/95 border-2 border-amber-300 rounded-2xl p-3.5 shadow-sm flex flex-col">
+                        <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+                            <div class="flex items-center gap-1.5">
+                                <button type="button" id="padModeDrawBtn" onclick="switchPadMode('draw')" class="px-2.5 py-1 rounded-lg bg-amber-500 text-white text-xs font-bold">✏️ 손글씨 계산장</button>
+                                <button type="button" id="padModeTextBtn" onclick="switchPadMode('text')" class="px-2.5 py-1 rounded-lg bg-white text-amber-800 border border-amber-200 text-xs font-bold">⌨️ 텍스트 메모</button>
+                            </div>
+                            <div id="drawToolsBar" class="flex items-center gap-1.5">
+                                <button type="button" onclick="setPenColor('#1f2937')" class="w-5 h-5 rounded-full bg-gray-800 border-2 border-white shadow-sm" title="검정펜"></button>
+                                <button type="button" onclick="setPenColor('#1cb0f6')" class="w-5 h-5 rounded-full bg-[#1cb0f6] border-2 border-white shadow-sm" title="파랑펜"></button>
+                                <button type="button" onclick="setPenColor('#ff4b4b')" class="w-5 h-5 rounded-full bg-[#ff4b4b] border-2 border-white shadow-sm" title="빨강펜"></button>
+                                <button type="button" onclick="setPenEraser()" class="px-2 py-0.5 rounded bg-white border border-amber-200 text-xs font-bold text-gray-700 hover:bg-gray-100">지우개</button>
+                                <button type="button" onclick="clearScratchpad()" class="px-2 py-0.5 rounded bg-red-50 border border-red-200 text-xs font-bold text-red-600 hover:bg-red-100">전체 지우기</button>
+                            </div>
+                        </div>
+                        <div id="padDrawArea" class="bg-white rounded-xl border border-amber-200 overflow-hidden relative h-44 sm:h-56 lg:h-72">
+                            <canvas id="scratchCanvas" class="w-full h-full block"></canvas>
+                            <span class="absolute bottom-1.5 right-2.5 text-[10px] text-gray-300 pointer-events-none select-none">마우스나 손가락으로 자유롭게 풀이하세요</span>
+                        </div>
+                        <div id="padTextArea" class="hidden">
+                            <textarea id="scratchTextInput" rows="7" class="w-full p-3 bg-white border border-amber-200 rounded-xl text-sm text-gray-800 outline-none focus:border-amber-400 resize-none" placeholder="핵심 공식이나 기억할 단서를 자유롭게 메모하세요..."></textarea>
+                        </div>
+                        <div class="mt-2 flex items-center justify-between">
+                            <span class="text-[11px] text-amber-700 font-medium">연습장을 닫았다 열어도 내용이 유지됩니다</span>
+                            <label class="flex items-center gap-1 text-[11px] font-bold text-amber-900 cursor-pointer select-none">
+                                <input type="checkbox" id="autoClearPadCheck" checked class="rounded text-amber-600">
+                                <span>다음 문제 시 자동 지우기</span>
+                            </label>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+
+        <!-- Bottom Action & Feedback Drawer -->
+        <div id="playerFooter" class="border-t-2 border-gray-200 bg-white transition-colors duration-300">
+            <div class="max-w-3xl mx-auto px-4 sm:px-6 py-4 sm:py-6">
+
+                <!-- State A: Before Checking Answer -->
+                <div id="checkActionBar" class="flex items-center justify-between gap-4">
+                    <button type="button" id="skipBtn" onclick="skipQuestion()" class="duo-btn px-5 py-3.5 bg-white hover:bg-gray-100 border-2 border-gray-200 border-b-4 text-gray-500 font-display font-extrabold text-sm sm:text-base rounded-2xl">
+                        건너뛰기
+                    </button>
+                    <button type="button" id="checkAnswerBtn" onclick="checkCurrentAnswer()" disabled class="duo-btn flex-grow sm:flex-grow-0 sm:min-w-[200px] px-8 py-3.5 bg-[#58cc02] hover:bg-[#61e002] border-[#46a302] text-white font-display font-black text-base sm:text-lg rounded-2xl">
+                        확인하기
+                    </button>
+                </div>
+
+                <!-- State B: Feedback Banner (Correct / Incorrect) -->
+                <div id="feedbackBar" class="hidden flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 animate-pop">
+                    <div class="flex items-start gap-3.5">
+                        <div id="feedbackIcon" class="w-12 h-12 rounded-full bg-white flex items-center justify-center text-2xl font-black flex-shrink-0 shadow-sm">
+                            ✓
+                        </div>
+                        <div>
+                            <h3 id="feedbackTitle" class="font-display font-black text-xl">정답입니다! 🎉</h3>
+                            <p id="feedbackCorrectAns" class="hidden text-sm font-bold mt-0.5"></p>
+                            <p id="feedbackExplanation" class="text-xs sm:text-sm font-medium mt-1 leading-relaxed opacity-90"></p>
+                        </div>
+                    </div>
+                    <button type="button" id="nextQuestionBtn" onclick="nextQuestion()" class="duo-btn w-full sm:w-auto sm:min-w-[180px] px-8 py-3.5 font-display font-black text-base sm:text-lg rounded-2xl text-white">
+                        계속하기
+                    </button>
+                </div>
+
+            </div>
+        </div>
+    </section>
+
+    <!-- =====================================================================
+         VIEW 3: COMPLETION CELEBRATION SCREEN (레슨 완료 리포트)
+    ====================================================================== -->
+    <section id="completionView" class="hidden flex-grow max-w-2xl w-full mx-auto px-4 py-10 flex flex-col items-center justify-center text-center animate-pop">
+        <div class="text-6xl sm:text-7xl mb-4 animate-bounce">🏆</div>
+        <h2 class="font-display font-black text-3xl sm:text-4xl text-[#ffc800] drop-shadow-sm mb-2">
+            퀴즈 레슨 완료!
+        </h2>
+        <p id="completionSubtitle" class="text-gray-600 font-bold text-base mb-8">
+            오늘도 목표를 달성했어요! 핵심 내용을 완벽하게 익혔습니다.
+        </p>
+
+        <!-- Stats Cards (XP, Accuracy, Max Streak) -->
+        <div class="grid grid-cols-3 gap-3 sm:gap-4 w-full mb-8">
+            <div class="bg-amber-50 border-2 border-amber-300 rounded-2xl p-4">
+                <div class="text-xs font-extrabold text-amber-600 uppercase mb-1">획득 경험치</div>
+                <div id="statXP" class="font-display font-black text-2xl sm:text-3xl text-amber-500">+50 XP</div>
+            </div>
+            <div class="bg-emerald-50 border-2 border-emerald-300 rounded-2xl p-4">
+                <div class="text-xs font-extrabold text-emerald-600 uppercase mb-1">정확도</div>
+                <div id="statAccuracy" class="font-display font-black text-2xl sm:text-3xl text-[#58cc02]">100%</div>
+            </div>
+            <div class="bg-sky-50 border-2 border-sky-300 rounded-2xl p-4">
+                <div class="text-xs font-extrabold text-sky-600 uppercase mb-1">최고 연속 정답</div>
+                <div id="statStreak" class="font-display font-black text-2xl sm:text-3xl text-[#1cb0f6]">5연속</div>
+            </div>
+        </div>
+
+        <!-- Action Buttons -->
+        <div class="w-full space-y-3">
+            <button id="retryWrongBtn" type="button" onclick="retryWrongQuestions()" class="hidden duo-btn w-full py-4 px-6 bg-[#ffc800] hover:bg-[#ffd43b] border-[#e5b400] text-amber-950 font-display font-black text-base rounded-2xl">
+                🔄 틀린 문제만 다시 복습하기 (<span id="wrongCountBadge">0</span>문제)
+            </button>
+
+            <button type="button" onclick="switchView('worksheet')" class="duo-btn w-full py-4 px-6 bg-[#1cb0f6] hover:bg-[#38bdf8] border-[#1899d6] text-white font-display font-black text-base rounded-2xl">
+                📄 전체 문제지 및 해설 한눈에 보기 (인쇄/복사)
+            </button>
+
+            <button type="button" onclick="switchView('creator')" class="duo-btn w-full py-3.5 px-6 bg-white hover:bg-gray-100 border-2 border-gray-200 border-b-4 text-gray-700 font-display font-extrabold text-base rounded-2xl">
+                ✨ 새로운 주제로 퀴즈 만들기
+            </button>
+        </div>
+    </section>
+
+    <!-- =====================================================================
+         VIEW 4: WORKSHEET / PRINT VIEW (전체 시험지 & 인쇄 보기)
+    ====================================================================== -->
+    <section id="worksheetView" class="hidden flex-grow max-w-4xl w-full mx-auto px-4 sm:px-6 py-8">
+        <div class="bg-white rounded-3xl border-2 border-gray-200 p-6 sm:p-8 shadow-sm">
+            <!-- Worksheet Header -->
+            <div class="flex flex-wrap items-center justify-between gap-3 pb-5 mb-6 border-b-2 border-gray-100 no-print">
+                <div class="flex items-center gap-3">
+                    <button type="button" onclick="switchView('creator')" class="px-3 py-2 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs font-bold">
+                        ← 돌아가기
+                    </button>
+                    <h2 class="text-xl font-black text-gray-900">전체 문제지 요약</h2>
+                </div>
+                <div class="flex flex-wrap gap-2">
+                    <button type="button" onclick="startDuolingoPlayer(allQuestions)" class="px-3.5 py-2 rounded-xl bg-[#58cc02] hover:bg-[#61e002] text-white text-xs font-bold shadow-sm">
+                        🦉 퀴즈 모드로 다시 풀기
+                    </button>
+                    <button type="button" id="toggleWorksheetAnsBtn" onclick="toggleWorksheetAnswers()" class="px-3.5 py-2 rounded-xl bg-sky-50 hover:bg-sky-100 text-[#1899d6] border border-sky-200 text-xs font-bold">
+                        정답 모두 숨기기
+                    </button>
+                    <button type="button" onclick="copyWorksheetText()" class="px-3.5 py-2 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs font-bold">
+                        📋 복사
+                    </button>
+                    <button type="button" onclick="window.print()" class="px-3.5 py-2 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs font-bold">
+                        🖨️ 인쇄/PDF
+                    </button>
+                </div>
+            </div>
+
+            <!-- Print Only Title -->
+            <div class="hidden print:block mb-6 pb-4 border-b-2 border-gray-800">
+                <h1 class="text-2xl font-bold">QuizLingo AI 맞춤형 학습 문제지</h1>
+                <p class="text-xs text-gray-500 mt-1">이름: ______________________ &nbsp;&nbsp; 점수: ________ / 100</p>
+            </div>
+
+            <div id="worksheetContainer" class="space-y-6">
+                <!-- All questions rendered here -->
+            </div>
+        </div>
+    </section>
+
+    <!-- Loading Overlay -->
+    <div id="loadingOverlay" class="hidden fixed inset-0 bg-white/90 backdrop-blur-sm z-50 flex flex-col items-center justify-center p-6 text-center">
+        <div class="w-20 h-20 rounded-3xl bg-[#58cc02] border-b-4 border-[#46a302] flex items-center justify-center text-4xl mb-5 shadow-md animate-bounce">
+            🦉
+        </div>
+        <h3 class="font-display font-black text-2xl text-gray-900 mb-2">AI가 맞춤형 레슨을 설계하고 있어요!</h3>
+        <p class="text-sm text-gray-500 mb-5">핵심 개념을 뽑아 재미있는 문제로 바꾸는 중입니다...</p>
+        <div class="flex gap-2">
+            <div class="w-3 h-3 rounded-full bg-[#58cc02] bounce-dot"></div>
+            <div class="w-3 h-3 rounded-full bg-[#1cb0f6] bounce-dot"></div>
+            <div class="w-3 h-3 rounded-full bg-[#ffc800] bounce-dot"></div>
+        </div>
+    </div>
+
+    <!-- Custom Confirm Modal (No window.confirm used) -->
+    <div id="exitModal" class="hidden fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl border-2 border-gray-200 max-w-sm w-full p-6 text-center animate-pop">
+            <div class="text-4xl mb-3">🥺</div>
+            <h3 class="font-display font-black text-xl text-gray-900 mb-2">정말 학습을 중단할까요?</h3>
+            <p class="text-sm text-gray-500 mb-6">지금 나가면 현재 진행 중인 레슨 점수가 초기화됩니다.</p>
+            <div class="space-y-2.5">
+                <button type="button" onclick="closeExitModal()" class="duo-btn w-full py-3 bg-[#1cb0f6] border-[#1899d6] text-white font-display font-black rounded-2xl">
+                    계속 학습하기
+                </button>
+                <button type="button" onclick="confirmExitNow()" class="w-full py-2.5 text-red-500 font-bold text-sm hover:bg-red-50 rounded-xl transition">
+                    나가기
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 bg-gray-900 text-white px-5 py-3 rounded-2xl shadow-xl text-sm font-bold opacity-0 pointer-events-none transition-opacity duration-300 z-50">
+        알림 메시지
+    </div>
+
+    <script>
+        // =====================================================================
+        // 1. STATE & PRESET DATA
+        // =====================================================================
+        let allQuestions = [];
+        let activeQueue = [];
+        let wrongQuestions = [];
+        let currentIndex = 0;
+        let selectedChoice = null;
+        let isAnswered = false;
+        let hearts = 5;
+        let streak = 0;
+        let maxStreak = 0;
+        let correctCount = 0;
+        let soundEnabled = true;
+        let worksheetAnswersVisible = true;
+        let generationRound = 0;
+        let previousQuestionFingerprints = new Set();
+
+        // KaTeX 수식 자동 렌더링 헬퍼
+        function renderMathInElementSafe(el) {
+            if (!el || typeof renderMathInElement !== 'function') return;
+            try {
+                renderMathInElement(el, {
+                    delimiters: [
+                        { left: '$$', right: '$$', display: true },
+                        { left: '\\[', right: '\\]', display: true },
+                        { left: '$', right: '$', display: false },
+                        { left: '\\(', right: '\\)', display: false }
+                    ],
+                    throwOnError: false
+                });
+            } catch (e) { /* ignore render errors */ }
+        }
+
+        const PRESETS = {
+            math: `(문자와 식) 다음 식을 간단히 하시오: (x - 1)/3 - (x - 4)/2\n(일차방정식) 비례식 (x - 1) : (x + 3) = 3 : 2 를 만족시키는 x의 값을 구하시오.\n(일차방정식의 활용) 학생들에게 귤을 나누어 주는데, 한 명에게 4개씩 주면 11개가 남고, 6개씩 주면 마지막 한 명은 1개도 받지 못한다. 이때 학생 수를 구하시오.`,
+            science: `광합성은 식물, 조류 및 일부 세균이 빛 에너지를 화학 에너지로 전환하는 생화학적 과정입니다. 주로 식물의 잎에 있는 엽록체에서 일어나며, 빛 에너지와 물(H2O), 이산화탄소(CO2)를 이용하여 포도당(C6H12O6)과 산소(O2)를 생성합니다. 광합성은 크게 빛이 필요한 '명반응'과 빛이 직접 필요하지 않은 '암반응(캘빈 회로)' 두 단계로 나뉩니다. 명반응은 엽록체의 틸라코이드 막에서 일어나며 물을 광분해하여 산소를 발생시키고 ATP와 NADPH를 생성합니다. 이어지는 캘빈 회로는 스트로마에서 진행되며, 명반응에서 생성된 ATP와 NADPH의 에너지를 사용해 이산화탄소를 고정하여 포도당을 합성합니다.`,
+            history: `훈민정음은 1443년(세종 25년) 조선의 제4대 왕인 세종대왕이 창제하고, 1446년 반포한 우리나라 고유의 문자입니다. 창제 목적은 한자를 모르는 백성들이 자신의 뜻을 쉽게 글로 표현할 수 있도록 하기 위함이었습니다. 훈민정음의 자음 기본자(ㄱ, ㄴ, ㅁ, ㅅ, ㅇ)는 발음 기관의 모양을 본떠 만든 상형의 원리로 제작되었으며, 모음 기본자(ㆍ, ㅡ, ㅣ)는 하늘(천), 땅(지), 사람(인)의 삼재(三才)를 본떠 만들었습니다. 훈민정음 해례본은 그 과학성과 독창성을 인정받아 1997년 유네스코 세계기록유산으로 등재되었습니다.`,
+            coding: `머신러닝(기계학습)은 명시적인 규칙을 일일이 프로그래밍하지 않고도 컴퓨터가 데이터를 통해 스스로 패턴을 학습하고 예측하는 인공지능(AI)의 핵심 분야입니다. 머신러닝은 크게 정답(레이블)이 있는 데이터로 학습하는 '지도학습', 정답 없이 데이터의 숨겨진 구조나 군집을 찾는 '비지도학습', 그리고 시행착오와 보상을 통해 최적의 행동을 학습하는 '강화학습'으로 구분됩니다. 최근 주목받는 딥러닝은 인간의 뇌 신경망을 모방한 인공신경망(ANN)을 여러 층으로 깊게 쌓아 이미지 인식과 자연어 처리에서 뛰어난 성능을 발휘합니다.`
+        };
+
+        // =====================================================================
+        // 2. SOUND EFFECTS (WEB AUDIO API - NO EXTERNAL URLS)
+        // =====================================================================
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
+        function playSound(type) {
+            if (!soundEnabled) return;
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+
+            const now = audioCtx.currentTime;
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+
+            if (type === 'correct') {
+                // 경쾌한 듀오링고 스타일 2음 차임
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(523.25, now); // C5
+                osc.frequency.setValueAtTime(659.25, now + 0.1); // E5
+                gain.gain.setValueAtTime(0.18, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+                osc.start(now);
+                osc.stop(now + 0.35);
+            } else if (type === 'wrong') {
+                // 부드러운 오답 알림음
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(220, now);
+                osc.frequency.linearRampToValueAtTime(175, now + 0.25);
+                gain.gain.setValueAtTime(0.18, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
+                osc.start(now);
+                osc.stop(now + 0.3);
+            } else if (type === 'complete') {
+                // 레슨 완료 팡파르 아르페지오
+                const notes = [523.25, 659.25, 783.99, 1046.50];
+                notes.forEach((freq, idx) => {
+                    const o = audioCtx.createOscillator();
+                    const g = audioCtx.createGain();
+                    o.type = 'triangle';
+                    o.connect(g);
+                    g.connect(audioCtx.destination);
+                    o.frequency.setValueAtTime(freq, now + idx * 0.1);
+                    g.gain.setValueAtTime(0.15, now + idx * 0.1);
+                    g.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.1 + 0.4);
+                    o.start(now + idx * 0.1);
+                    o.stop(now + idx * 0.1 + 0.4);
+                });
+            }
+        }
+
+        document.getElementById('soundToggleBtn').addEventListener('click', (e) => {
+            soundEnabled = !soundEnabled;
+            e.target.textContent = soundEnabled ? '🔊' : '🔇';
+            showToast(soundEnabled ? '효과음이 켜졌습니다.' : '효과음이 꺼졌습니다.');
+        });
+
+        // =====================================================================
+        // 3. CREATOR STUDIO LOGIC (TABS, FILE UPLOAD, API MODELS)
+        // =====================================================================
+        const referenceText = document.getElementById('referenceText');
+        const charCount = document.getElementById('charCount');
+        const apiKeyInput = document.getElementById('apiKeyInput');
+        const loadModelsBtn = document.getElementById('loadModelsBtn');
+        const modelSelectContainer = document.getElementById('modelSelectContainer');
+        const modelSelect = document.getElementById('modelSelect');
+        const activeModelBadge = document.getElementById('activeModelBadge');
+        const statusMsg = document.getElementById('statusMsg');
+
+        referenceText.addEventListener('input', () => {
+            charCount.textContent = `${referenceText.value.length.toLocaleString()}자`;
+        });
+
+        function switchInputTab(tab) {
+            const textPanel = document.getElementById('textInputPanel');
+            const filePanel = document.getElementById('fileInputPanel');
+            const tabTextBtn = document.getElementById('tabTextBtn');
+            const tabFileBtn = document.getElementById('tabFileBtn');
+
+            if (tab === 'text') {
+                textPanel.classList.remove('hidden');
+                filePanel.classList.add('hidden');
+                tabTextBtn.className = 'px-4 py-2.5 rounded-t-2xl text-sm font-bold bg-white text-[#1cb0f6] border-t-2 border-x-2 border-gray-200 -mb-[2px] flex items-center gap-2';
+                tabFileBtn.className = 'px-4 py-2.5 rounded-t-2xl text-sm font-bold text-gray-500 hover:text-gray-700 flex items-center gap-2';
+            } else {
+                textPanel.classList.add('hidden');
+                filePanel.classList.remove('hidden');
+                tabFileBtn.className = 'px-4 py-2.5 rounded-t-2xl text-sm font-bold bg-white text-[#1cb0f6] border-t-2 border-x-2 border-gray-200 -mb-[2px] flex items-center gap-2';
+                tabTextBtn.className = 'px-4 py-2.5 rounded-t-2xl text-sm font-bold text-gray-500 hover:text-gray-700 flex items-center gap-2';
+            }
+        }
+
+        function applyPreset(key) {
+            switchInputTab('text');
+            referenceText.value = PRESETS[key];
+            charCount.textContent = `${referenceText.value.length.toLocaleString()}자`;
+            showStatus('추천 학습 지문이 입력되었습니다! 아래 초록색 버튼을 눌러 시작해보세요.', 'info');
+        }
+
+        // File Upload Handling
+        const fileUploadInput = document.getElementById('fileUploadInput');
+        const dropZone = document.getElementById('dropZone');
+
+        fileUploadInput.addEventListener('change', (e) => {
+            if (e.target.files.length > 0) handleFileRead(e.target.files[0]);
+        });
+
+        dropZone.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            dropZone.classList.add('border-[#1cb0f6]', 'bg-sky-100/60');
+        });
+        dropZone.addEventListener('dragleave', () => {
+            dropZone.classList.remove('border-[#1cb0f6]', 'bg-sky-100/60');
+        });
+        dropZone.addEventListener('drop', (e) => {
+            e.preventDefault();
+            dropZone.classList.remove('border-[#1cb0f6]', 'bg-sky-100/60');
+            if (e.dataTransfer.files.length > 0) handleFileRead(e.dataTransfer.files[0]);
+        });
+
+        function handleFileRead(file) {
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                const content = String(e.target.result || '').slice(0, 50000);
+                referenceText.value = content;
+                charCount.textContent = `${content.length.toLocaleString()}자`;
+                document.getElementById('uploadedFileName').textContent = `📄 ${file.name} (${content.length.toLocaleString()}자 로드됨)`;
+                document.getElementById('uploadedFileInfo').classList.remove('hidden');
+                showStatus('파일 내용을 성공적으로 불러왔습니다!', 'info');
+            };
+            reader.readAsText(file);
+        }
+
+        function clearUploadedFile() {
+            fileUploadInput.value = '';
+            referenceText.value = '';
+            charCount.textContent = '0자';
+            document.getElementById('uploadedFileInfo').classList.add('hidden');
+        }
+
+        // Optional API Key & Model Loader
+        function formatTokens(limit) {
+            if (!limit) return '?';
+            if (limit >= 1000000) return (limit / 1000000).toFixed(0) + 'M';
+            if (limit >= 1000) return (limit / 1000).toFixed(0) + 'K';
+            return limit;
+        }
+
+        loadModelsBtn.addEventListener('click', async () => {
+            const customKey = apiKeyInput.value.trim();
+            if (!customKey) {
+                showStatus('개인 API 키를 먼저 입력해주세요.', 'error');
+                return;
+            }
+            try {
+                loadModelsBtn.textContent = '로딩중...';
+                loadModelsBtn.disabled = true;
+                const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${customKey}`);
+                if (!res.ok) throw new Error('유효하지 않은 API 키입니다.');
+                const data = await res.json();
+                const models = (data.models || []).filter(m => m.supportedGenerationMethods?.includes('generateContent'));
+                if (!models.length) throw new Error('사용 가능한 모델이 없습니다.');
+
+                modelSelect.innerHTML = '';
+                models.forEach(m => {
+                    const id = m.name.split('/')[1];
+                    const opt = document.createElement('option');
+                    opt.value = id;
+                    opt.textContent = `${m.displayName || id} (${formatTokens(m.inputTokenLimit)} / ${formatTokens(m.outputTokenLimit)})`;
+                    modelSelect.appendChild(opt);
+                });
+                const flashIdx = Array.from(modelSelect.options).findIndex(o => o.value.includes('flash'));
+                if (flashIdx !== -1) modelSelect.selectedIndex = flashIdx;
+
+                modelSelectContainer.classList.remove('hidden');
+                activeModelBadge.textContent = `연결됨: ${modelSelect.value}`;
+                showStatus('AI 모델 목록을 성공적으로 불러왔습니다!', 'info');
+            } catch (err) {
+                showStatus(`모델 불러오기 실패: ${err.message}`, 'error');
+            } finally {
+                loadModelsBtn.textContent = '모델 불러오기';
+                loadModelsBtn.disabled = false;
+            }
+        });
+
+        // =====================================================================
+        // 4. QUIZ GENERATION (GEMINI API + SMART FALLBACK ENGINE)
+        // =====================================================================
+        document.getElementById('generateBtn').addEventListener('click', async () => {
+            const text = referenceText.value.trim();
+            if (!text) {
+                showStatus('학습할 지문이나 주제를 먼저 입력하거나 추천 주제를 선택해주세요!', 'error');
+                referenceText.focus();
+                return;
+            }
+
+            const count = parseInt(document.getElementById('questionCount').value, 10) || 5;
+            const type = document.getElementById('questionType').value;
+            const diff = document.getElementById('difficulty').value;
+
+            const typeGuides = {
+                'multiple-choice': '모든 문제를 4지선다 객관식(type: "multiple-choice")으로 출제하고 options 배열에 4개의 보기를 넣으세요.',
+                'ox-quiz': '모든 문제를 OX 퀴즈(type: "ox-quiz")로 출제하고 options 배열에 ["O", "X"]만 넣으세요. answer는 "O" 또는 "X"입니다.',
+                'fill-in-blank': '핵심 용어를 빈칸([      ])으로 뚫은 빈칸 채우기(type: "fill-in-blank")로 출제하고 options는 []로 두세요.',
+                'short-answer': '핵심 단어를 답하는 단답형(type: "short-answer")으로 출제하고 options는 []로 두세요.',
+                'mixed': '객관식(multiple-choice), OX 퀴즈(ox-quiz), 빈칸 채우기(fill-in-blank), 단답형(short-answer)을 골고루 섞어서 출제하세요.'
+            };
+
+            hideStatus();
+            document.getElementById('loadingOverlay').classList.remove('hidden');
+
+            const customKey = apiKeyInput.value.trim();
+            const apiKey = customKey || '';
+            const selectedModel = (customKey && !modelSelectContainer.classList.contains('hidden') && modelSelect.value)
+                ? modelSelect.value
+                : 'gemini-3-flash-preview';
+
+            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${selectedModel}:generateContent?key=${apiKey}`;
+
+            const systemPrompt = `당신은 듀오링고 스타일의 친절하고 뛰어난 한국어 교육 퀴즈 출제 전문가입니다.
+제공된 내용을 분석하여 학습 효과가 높은 퀴즈를 출제하세요.
+[중요 규칙]
+1. 사용자가 '기존 시험 문제'나 '수학 계산/방정식/활용 문제'를 입력한 경우: 원문의 문장에 아무렇게나 빈칸을 뚫지 말고, 해당 문제의 유형과 핵심 개념을 파악해 **숫자·조건·상황을 새롭게 바꾼 유사 문제(쌍둥이 변형 문제)**를 출제하고 정확한 계산 풀이를 제공하세요.
+2. 사용자가 '개념 설명 지문'을 입력한 경우: 지문의 핵심 개념을 묻는 양질의 문제를 출제하세요. ('하시오', '다음', '이때' 같은 불필요한 단어에 절대 빈칸을 뚫지 마세요.)
+3. 수학 기호나 분수는 반드시 $x$, $\\frac{x-1}{3}$ 형태의 표준 LaTeX($...$)로 표기하세요.
+4. OX 퀴즈의 정답(O, X)은 절대 규칙적으로 번갈아 나오지 않도록 무작위로 배치하세요.
+- 난이도: ${diff}
+- 문제 수: ${count}개
+- 유형 지침: ${typeGuides[type]}
+- answer에는 정확한 정답(객관식/OX는 options 항목과 완전히 동일한 문자열)을 적으세요.
+- explanation에는 학습자가 이해하기 쉽도록 단계별 풀이와 핵심 해설을 작성하세요.`;
+
+            const payload = {
+                contents: [{ parts: [{ text: `다음 내용을 바탕으로 퀴즈를 출제해주세요:\n\n${text}` }] }],
+                systemInstruction: { parts: [{ text: systemPrompt }] },
+                generationConfig: {
+                    responseMimeType: "application/json",
+                    responseSchema: {
+                        type: "ARRAY",
+                        items: {
+                            type: "OBJECT",
+                            properties: {
+                                type: { type: "STRING" },
+                                question: { type: "STRING" },
+                                options: { type: "ARRAY", items: { type: "STRING" } },
+                                answer: { type: "STRING" },
+                                explanation: { type: "STRING" }
+                            },
+                            required: ["type", "question", "options", "answer", "explanation"]
+                        }
+                    }
+                }
+            };
+
+            try {
+                const response = await fetch(apiUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+
+                if (!response.ok) {
+                    throw new Error('API 권한 제한 또는 키 미입력으로 내장 스마트 엔진으로 전환합니다.');
+                }
+
+                const result = await response.json();
+                const rawJson = result.candidates?.[0]?.content?.parts?.[0]?.text;
+                if (!rawJson) throw new Error('응답 데이터가 비어 있습니다.');
+
+                allQuestions = JSON.parse(rawJson);
+                if (!Array.isArray(allQuestions) || allQuestions.length === 0) {
+                    throw new Error('생성된 문제가 없습니다.');
+                }
+            } catch (err) {
+                console.warn('내장 스마트 출제 엔진 작동:', err.message);
+                generationRound++;
+                allQuestions = generateSmartLocalQuestions(text, type, count, generationRound);
+                showToast(`새로운 조합(제${generationRound}회차)의 맞춤형 문제가 생성되었습니다!`);
+            } finally {
+                document.getElementById('loadingOverlay').classList.add('hidden');
+            }
+
+            if (allQuestions && allQuestions.length > 0) {
+                allQuestions.forEach(q => previousQuestionFingerprints.add(q.question.slice(0, 35)));
+                document.getElementById('openWorksheetNavBtn').classList.remove('hidden');
+                startDuolingoPlayer(allQuestions);
+            }
+        });
+
+        // 내장 스마트 출제 엔진 (수학/유사문제 감지 + 개념 지문 분석 + 중복 회피)
+        function generateSmartLocalQuestions(text, type, count, round = 1) {
+            const isMathOrProblem = /(\\[a-zA-Z]+|일차방정식|방정식|비례식|간단히\s*하시오|구하시오|문자와\s*식|활용|함수|분수|통분|연속하는|원가|정가|속력|[a-zA-Z]\s*[\+\-\*\/=:]\s*[\d\(a-zA-Z])/.test(text);
+
+            if (isMathOrProblem) {
+                return generateMathVariantQuestions(text, type, count, round);
+            }
+            return generateConceptTextQuestions(text, type, count, round);
+        }
+
+        // 수학 및 기존 문항 입력 시: 10종 이상의 다양한 수학 변형 문제 생성기
+        function generateMathVariantQuestions(text, type, count, round = 1) {
+            const mixedTypes = ['multiple-choice', 'ox-quiz', 'short-answer', 'fill-in-blank'];
+            const randInt = (min, max) => Math.floor(Math.random() * (max - min + 1)) + min;
+            const shuffle = (arr) => [...arr].sort(() => Math.random() - 0.5);
+
+            // 매 호출마다 새로운 숫자로 생성되는 문제 생성기 팩토리 목록
+            const generators = [
+                // 1. 분수 일차식 통분하여 간단히 하기
+                () => {
+                    const a = randInt(1, 5);
+                    let b = randInt(2, 7);
+                    if (a === b) b++;
+                    const numConst = -2 * a + 3 * b;
+                    const signStr = numConst >= 0 ? `+ ${numConst}` : `- ${Math.abs(numConst)}`;
+                    const oppSignStr = numConst >= 0 ? `- ${numConst}` : `+ ${Math.abs(numConst)}`;
+                    const ansExpr = `\\frac{-x ${signStr}}{6}`;
+                    return {
+                        mc: {
+                            type: 'multiple-choice',
+                            question: `다음 일차식을 통분하여 간단히 한 결과로 옳은 것은?\n$$\\frac{x - ${a}}{3} - \\frac{x - ${b}}{2}$$`,
+                            options: shuffle([`$${ansExpr}$`, `$\\frac{x ${signStr}}{6}$`, `$\\frac{-x ${oppSignStr}}{6}$`, `$\\frac{5x ${signStr}}{6}$`]),
+                            answer: `$${ansExpr}$`,
+                            explanation: `분모 3과 2의 최소공배수 6으로 통분하면 $\\frac{2(x - ${a}) - 3(x - ${b})}{6} = \\frac{2x - ${2 * a} - 3x + ${3 * b}}{6} = ${ansExpr}$ 입니다.`
+                        },
+                        ox: {
+                            type: 'ox-quiz',
+                            question: `다음 식을 간단히 정리하면 $\\frac{-x ${signStr}}{6}$ 이 된다.\n$$\\frac{x - ${a}}{3} - \\frac{x - ${b}}{2}$$`,
+                            options: ['O', 'X'],
+                            answer: 'O',
+                            explanation: `통분 후 분자의 괄호를 풀면 $2x - ${2 * a} - 3x + ${3 * b} = -x ${signStr}$ 이므로 올바른 계산(O)입니다.`
+                        },
+                        blank: {
+                            type: 'fill-in-blank',
+                            question: `분수 형태의 일차식 $\\frac{x - ${a}}{3} - \\frac{x - ${b}}{2}$ 을 간단히 할 때, 양변이 없는 식이므로 분모를 없애지 않고 분모의 [      ](으)로 통분하여 계산한다.`,
+                            options: [],
+                            answer: '최소공배수',
+                            explanation: `방정식이 아닌 다항식의 덧셈·뺄셈에서는 분모를 곱해 없애면 안 되며, 분모들의 '최소공배수'로 통분해야 합니다.`
+                        },
+                        sa: {
+                            type: 'short-answer',
+                            question: `식 $\\frac{x - ${a}}{3} - \\frac{x - ${b}}{2}$ 을 통분하여 간단히 할 때, 분자에서 $x$의 계수는 얼마인가요? (숫자만 입력)`,
+                            options: [],
+                            answer: '-1',
+                            explanation: `분자는 $2(x - ${a}) - 3(x - ${b}) = 2x - 3x - ${2 * a} + ${3 * b}$ 이므로 $x$의 계수는 $-1$입니다.`
+                        }
+                    };
+                },
+                // 2. 비례식 일차방정식
+                () => {
+                    const p = randInt(1, 5);
+                    const q = randInt(2, 6);
+                    // 2(x - p) = 3(x + q) -> x = -(2p + 3q)
+                    const sol = -(2 * p + 3 * q);
+                    return {
+                        mc: {
+                            type: 'multiple-choice',
+                            question: `비례식 $(x - ${p}) : (x + ${q}) = 3 : 2$ 를 만족시키는 $x$의 값은?`,
+                            options: shuffle([`${sol}`, `${-sol}`, `${sol + 5}`, `${sol - 4}`]),
+                            answer: `${sol}`,
+                            explanation: `외항의 곱과 내항의 곱이 같으므로 $2(x - ${p}) = 3(x + ${q})$ 입니다. 정리하면 $2x - ${2 * p} = 3x + ${3 * q}$ 이므로 $x = ${sol}$ 입니다.`
+                        },
+                        ox: {
+                            type: 'ox-quiz',
+                            question: `비례식 $(x - ${p}) : (x + ${q}) = 3 : 2$ 를 방정식으로 고치면 $3(x - ${p}) = 2(x + ${q})$ 가 된다.`,
+                            options: ['O', 'X'],
+                            answer: 'X',
+                            explanation: `외항의 곱 $2(x - ${p})$ 와 내항의 곱 $3(x + ${q})$ 이 같아야 하므로 거짓(X)입니다.`
+                        },
+                        blank: {
+                            type: 'fill-in-blank',
+                            question: `비례식 $A : B = C : D$ 에서 바깥쪽에 있는 항인 $A$와 $D$를 [      ](이)라고 부른다.`,
+                            options: [],
+                            answer: '외항',
+                            explanation: `비례식에서 바깥쪽 두 항을 '외항', 안쪽 두 항을 '내항'이라고 합니다.`
+                        },
+                        sa: {
+                            type: 'short-answer',
+                            question: `비례식 $(x - ${p}) : (x + ${q}) = 3 : 2$ 의 해 $x$의 값을 구하시오. (숫자만 입력)`,
+                            options: [],
+                            answer: `${sol}`,
+                            explanation: `$2(x - ${p}) = 3(x + ${q}) \\Rightarrow x = ${sol}$ 입니다.`
+                        }
+                    };
+                },
+                // 3. 과부족 활용 문제
+                () => {
+                    const rem = [6, 8, 10, 12, 14, 16][randInt(0, 5)];
+                    const students = (rem + 6) / 2;
+                    return {
+                        mc: {
+                            type: 'multiple-choice',
+                            question: `학생들에게 초콜릿을 나누어 주는데, 한 명에게 4개씩 주면 ${rem}개가 남고, 6개씩 주면 마지막 한 명은 1개도 받지 못한다. 이때 학생 수는?`,
+                            options: shuffle([`${students}명`, `${students - 1}명`, `${students + 1}명`, `${students + 3}명`]),
+                            answer: `${students}명`,
+                            explanation: `학생 수를 $x$명이라 하면 $4x + ${rem} = 6(x - 1)$ 이므로 $2x = ${rem + 6}$, 따라서 학생 수는 ${students}명입니다.`
+                        },
+                        ox: {
+                            type: 'ox-quiz',
+                            question: `전체 $x$명의 학생에게 6개씩 나누어 줄 때 마지막 1명이 받지 못했다면, 6개씩 받은 학생 수는 $(x - 1)$명이다.`,
+                            options: ['O', 'X'],
+                            answer: 'O',
+                            explanation: `1명이 전혀 받지 못했으므로 6개씩 받은 인원은 $(x - 1)$명입니다. 따라서 참(O)입니다.`
+                        },
+                        blank: {
+                            type: 'fill-in-blank',
+                            question: `학생 수 $x$명에게 사탕을 4개씩 나누어 주었더니 ${rem}개가 남았다면, 전체 사탕의 개수는 [      ]개로 나타낼 수 있다.`,
+                            options: [],
+                            answer: `4x+${rem}`,
+                            explanation: `1명당 4개씩 $x$명에게 준 개수 $4x$에 남은 ${rem}개를 더하여 $4x + ${rem}$ 으로 표현합니다.`
+                        },
+                        sa: {
+                            type: 'short-answer',
+                            question: `학생들에게 공책을 4권씩 주면 ${rem}권이 남고, 6권씩 주면 마지막 한 명은 1권도 받지 못한다. 학생은 모두 몇 명인가요? (숫자만 입력)`,
+                            options: [],
+                            answer: `${students}`,
+                            explanation: `$4x + ${rem} = 6(x - 1) \\Rightarrow 2x = ${rem + 6} \\Rightarrow x = ${students}$ 입니다.`
+                        }
+                    };
+                },
+                // 4. 괄호가 있는 일차방정식
+                () => {
+                    const a = randInt(3, 6);
+                    const sol = randInt(2, 7);
+                    const b = randInt(1, 4);
+                    // a(x - b) = 2x + rhs -> (a-2)x = rhs + ab (a >= 3 이므로 항상 유일한 해 존재)
+                    const rhs = (a - 2) * sol - a * b;
+                    const rhsStr = rhs >= 0 ? `+ ${rhs}` : `- ${Math.abs(rhs)}`;
+                    return {
+                        mc: {
+                            type: 'multiple-choice',
+                            question: `일차방정식 $${a}(x - ${b}) = 2x ${rhsStr}$ 의 해는?`,
+                            options: shuffle([`$x = ${sol}$`, `$x = ${sol + 2}$`, `$x = ${-sol}$`, `$x = ${sol - 1}$`]),
+                            answer: `$x = ${sol}$`,
+                            explanation: `괄호를 풀면 $${a}x - ${a * b} = 2x ${rhsStr}$ 이고, 이항하여 정리하면 $${a - 2}x = ${(a - 2) * sol}$ 이므로 $x = ${sol}$ 입니다.`
+                        },
+                        ox: {
+                            type: 'ox-quiz',
+                            question: `식 $${a}(x - ${b})$ 의 괄호를 분배법칙으로 풀면 $${a}x - ${b}$ 가 된다.`,
+                            options: ['O', 'X'],
+                            answer: 'X',
+                            explanation: `괄호 앞의 $${a}$를 $-${b}$에도 곱해야 하므로 $${a}x - ${a * b}$ 가 되어야 합니다. 따라서 거짓(X)입니다.`
+                        },
+                        blank: {
+                            type: 'fill-in-blank',
+                            question: `등식의 양변에 같은 수를 더하거나 빼거나 곱해도, 또는 [      ]이(가) 아닌 같은 수로 나누어도 등식은 성립한다.`,
+                            options: [],
+                            answer: '0',
+                            explanation: `등식의 성질에서 양변을 나눌 때는 반드시 '0'이 아닌 수로 나누어야 합니다.`
+                        },
+                        sa: {
+                            type: 'short-answer',
+                            question: `일차방정식 $${a}(x - ${b}) = 2x ${rhsStr}$ 를 만족시키는 $x$의 값을 구하시오. (숫자만 입력)`,
+                            options: [],
+                            answer: `${sol}`,
+                            explanation: `$${a}x - ${a * b} = 2x ${rhsStr} \\Rightarrow ${a - 2}x = ${(a - 2) * sol} \\Rightarrow x = ${sol}$ 입니다.`
+                        }
+                    };
+                },
+                // 5. 연속하는 세 자연수 활용 문제
+                () => {
+                    const mid = randInt(8, 22);
+                    const sum = mid * 3;
+                    return {
+                        mc: {
+                            type: 'multiple-choice',
+                            question: `연속하는 세 자연수의 합이 ${sum}일 때, 세 자연수 중 가장 큰 수는?`,
+                            options: shuffle([`${mid + 1}`, `${mid}`, `${mid - 1}`, `${mid + 2}`]),
+                            answer: `${mid + 1}`,
+                            explanation: `가운데 수를 $x$라 하면 $(x - 1) + x + (x + 1) = ${sum} \\Rightarrow 3x = ${sum} \\Rightarrow x = ${mid}$ 입니다. 따라서 가장 큰 수는 ${mid + 1}입니다.`
+                        },
+                        ox: {
+                            type: 'ox-quiz',
+                            question: `연속하는 세 자연수에서 가운데 수를 $x$로 놓으면, 세 수의 합은 항상 $3x$ 로 간단히 표현된다.`,
+                            options: ['O', 'X'],
+                            answer: 'O',
+                            explanation: `$(x - 1) + x + (x + 1) = 3x$ 로 상수항이 소거되므로 참(O)입니다.`
+                        },
+                        blank: {
+                            type: 'fill-in-blank',
+                            question: `연속하는 세 짝수에서 가운데 짝수를 $x$라고 할 때, 가장 작은 짝수는 [      ](으)로 나타낼 수 있다.`,
+                            options: [],
+                            answer: 'x-2',
+                            explanation: `연속하는 짝수는 2씩 차이가 나므로 가운데 수가 $x$이면 가장 작은 수는 $x - 2$ 입니다.`
+                        },
+                        sa: {
+                            type: 'short-answer',
+                            question: `연속하는 세 자연수의 합이 ${sum}일 때, 가장 작은 자연수를 구하시오. (숫자만 입력)`,
+                            options: [],
+                            answer: `${mid - 1}`,
+                            explanation: `가운데 수가 ${mid}이므로 세 자연수는 ${mid - 1}, ${mid}, ${mid + 1}이며 가장 작은 수는 ${mid - 1}입니다.`
+                        }
+                    };
+                },
+                // 6. 계수가 분수인 일차방정식
+                () => {
+                    const sol = randInt(2, 6) * 2; // 짝수 해
+                    // x/2 + 1 = x/3 + rhs -> sol/2 + 1 = sol/3 + rhs
+                    const rhs = (sol / 2) + 1 - Math.floor(sol / 3);
+                    const adjustedSol = 6 * (rhs - 1); // x/2 + 1 = x/3 + rhs -> 3x + 6 = 2x + 6*rhs -> x = 6(rhs - 1)
+                    const validRhs = randInt(2, 4);
+                    const ans = 6 * (validRhs - 1);
+                    return {
+                        mc: {
+                            type: 'multiple-choice',
+                            question: `일차방정식 $\\frac{x}{2} + 1 = \\frac{x}{3} + ${validRhs}$ 의 해를 구하면?`,
+                            options: shuffle([`$x = ${ans}$`, `$x = ${ans / 2}$`, `$x = ${ans + 6}$`, `$x = ${validRhs}$`]),
+                            answer: `$x = ${ans}$`,
+                            explanation: `양변에 분모 2와 3의 최소공배수인 6을 곱하면 $3x + 6 = 2x + ${6 * validRhs}$ 이므로 $x = ${ans}$ 입니다.`
+                        },
+                        ox: {
+                            type: 'ox-quiz',
+                            question: `일차방정식 $\\frac{x}{2} + 1 = \\frac{x}{3} + ${validRhs}$ 의 양변에 6을 곱하면 $3x + 1 = 2x + ${validRhs}$ 가 된다.`,
+                            options: ['O', 'X'],
+                            answer: 'X',
+                            explanation: `양변의 모든 항에 빠짐없이 6을 곱해야 하므로 $3x + 6 = 2x + ${6 * validRhs}$ 가 되어야 합니다. 따라서 거짓(X)입니다.`
+                        },
+                        blank: {
+                            type: 'fill-in-blank',
+                            question: `계수가 소수인 일차방정식을 풀 때는 양변에 [      ]의 거듭제곱(10, 100 등)을 곱하여 계수를 정수로 고친다.`,
+                            options: [],
+                            answer: '10',
+                            explanation: `소수 계수를 정수로 바꾸기 위해 양변에 10, 100, 1000 등 10의 거듭제곱을 곱합니다.`
+                        },
+                        sa: {
+                            type: 'short-answer',
+                            question: `일차방정식 $\\frac{x}{2} + 1 = \\frac{x}{3} + ${validRhs}$ 을 만족하는 $x$의 값을 구하시오. (숫자만 입력)`,
+                            options: [],
+                            answer: `${ans}`,
+                            explanation: `양변에 6을 곱하면 $3x + 6 = 2x + ${6 * validRhs} \\Rightarrow x = ${ans}$ 입니다.`
+                        }
+                    };
+                },
+                // 7. 나이 차이 활용 문제
+                () => {
+                    const diffAge = randInt(24, 32);
+                    const childAge = randInt(8, 14);
+                    const parentAge = childAge + diffAge;
+                    // 몇 년 후에 부모 나이가 자녀 나이의 2배가 되는가? parentAge + x = 2(childAge + x) -> x = parentAge - 2*childAge
+                    const years = parentAge - 2 * childAge;
+                    return {
+                        mc: {
+                            type: 'multiple-choice',
+                            question: `현재 어머니의 나이는 ${parentAge}세이고, 아들의 나이는 ${childAge}세이다. 어머니의 나이가 아들 나이의 2배가 되는 것은 몇 년 후인가?`,
+                            options: shuffle([`${years}년 후`, `${years + 2}년 후`, `${years - 2}년 후`, `${childAge}년 후`]),
+                            answer: `${years}년 후`,
+                            explanation: `$x$년 후 어머니 나이는 $(${parentAge} + x)$세, 아들 나이는 $(${childAge} + x)$세이므로 $${parentAge} + x = 2(${childAge} + x) \\Rightarrow x = ${years}$(년 후)입니다.`
+                        },
+                        ox: {
+                            type: 'ox-quiz',
+                            question: `현재 나이가 각각 ${parentAge}세, ${childAge}세인 두 사람의 $x$년 후 나이 차이는 현재 나이 차이와 똑같다.`,
+                            options: ['O', 'X'],
+                            answer: 'O',
+                            explanation: `시간이 흘러도 두 사람 모두 똑같이 $x$살씩 먹기 때문에 나이 차이는 변하지 않습니다. 따라서 참(O)입니다.`
+                        },
+                        blank: {
+                            type: 'fill-in-blank',
+                            question: `현재 나이가 $a$세인 사람의 $x$년 후 나이는 [      ]세로 나타낸다.`,
+                            options: [],
+                            answer: 'a+x',
+                            explanation: `$x$년이 지나면 나이가 $x$만큼 늘어나므로 $a + x$ 세가 됩니다.`
+                        },
+                        sa: {
+                            type: 'short-answer',
+                            question: `현재 아버지는 ${parentAge}세, 딸은 ${childAge}세입니다. 아버지 나이가 딸 나이의 2배가 되는 것은 몇 년 후인가요? (숫자만 입력)`,
+                            options: [],
+                            answer: `${years}`,
+                            explanation: `$${parentAge} + x = 2(${childAge} + x)$ 를 풀면 $x = ${years}$ 입니다.`
+                        }
+                    };
+                }
+            ];
+
+            // 회차(round)에 따라 시작 인덱스를 회전시키고 무작위로 섞어 매번 다른 조합 출제
+            const rotated = generators.map((_, idx) => generators[(idx + round - 1) % generators.length]);
+            const shuffledGenerators = shuffle(rotated);
+
+            const results = [];
+            for (let i = 0; i < count; i++) {
+                const genFn = shuffledGenerators[i % shuffledGenerators.length];
+                const bundle = genFn();
+                const targetType = type === 'mixed' ? mixedTypes[(i + round) % mixedTypes.length] : type;
+
+                let chosenQ;
+                if (targetType === 'ox-quiz') chosenQ = bundle.ox;
+                else if (targetType === 'fill-in-blank') chosenQ = bundle.blank;
+                else if (targetType === 'short-answer') chosenQ = bundle.sa;
+                else chosenQ = bundle.mc;
+
+                results.push(chosenQ);
+            }
+            return results;
+        }
+
+        // 개념 설명 지문용 로컬 출제 엔진 (다양한 발문 패턴 + 문장 셔플 + 중복 방지)
+        function generateConceptTextQuestions(text, type, count, round = 1) {
+            const rawSentences = text.split(/[.!?。\n]+/).map(s => s.trim()).filter(s => s.length >= 12);
+            const baseSentences = rawSentences.length > 0 ? rawSentences : [
+                `${text}의 핵심 원리는 기본 개념을 정확히 이해하고 실제 사례에 적용하는 것입니다.`,
+                `${text}은(는) 체계적인 단계별 학습을 통해 원리를 파악할 수 있습니다.`
+            ];
+
+            // 매 회차마다 문장 순서를 다르게 섞어 똑같은 순서로 출제되는 현상 방지
+            const sentences = [...baseSentences].sort(() => Math.random() - 0.5);
+
+            const stopWords = new Set([
+                '것이다', '있습니다', '합니다', '통해', '위해', '대한', '있는', '하는', '된다', '이다',
+                '경우', '때문', '부분', '과정', '이용하여', '크게', '주로', '가장', '다음', '하시오',
+                '구하시오', '간단히', '이때', '모두', '각각', '매우', '또한', '그리고', '하지만', '따라서'
+            ]);
+
+            const extractCleanNouns = (str) => {
+                return str
+                    .replace(/[^\w가-힣\s]/g, ' ')
+                    .split(/\s+/)
+                    .map(w => w.replace(/(은|는|이|가|을|를|의|에|에서|로|으로|와|과|도|만|까지|부터|이며|이고|한다|된다)$/, ''))
+                    .filter(w => w.length >= 2 && !/^[a-zA-Z0-9]$/.test(w) && !stopWords.has(w) && !/(하시오|세요|시오)$/.test(w));
+            };
+
+            const uniqueKeywords = [...new Set(extractCleanNouns(text))];
+            const fallbackPool = ['핵심원리', '기본개념', '상호작용', '구조적특징', '변화과정', '필수요소'];
+            const keywordPool = uniqueKeywords.length >= 4 ? uniqueKeywords : [...uniqueKeywords, ...fallbackPool];
+
+            // 다양한 질문 프레임 템플릿
+            const mcTemplates = [
+                (blanked) => `다음 설명의 빈칸 [      ]에 들어갈 핵심 용어로 가장 알맞은 것은?\n"${blanked}"`,
+                (blanked) => `제시된 자료의 내용을 바르게 이해할 때, [      ]에 해당하는 개념은?\n"${blanked}"`,
+                (blanked) => `아래 문맥이 완성되도록 [      ] 안에 들어갈 적절한 말을 고르세요.\n"${blanked}"`
+            ];
+            const oxTemplates = [
+                (stmt) => `제시된 자료의 내용과 일치하면 O, 일치하지 않으면 X를 선택하세요.\n"${stmt}"`,
+                (stmt) => `다음 진술이 과학적·논리적 사실과 부합하면 O, 틀리면 X를 고르세요.\n"${stmt}"`,
+                (stmt) => `학습한 내용을 바탕으로 아래 설명의 진위 여부를 판별하세요.\n"${stmt}"`
+            ];
+
+            const questions = [];
+            const mixedTypes = ['multiple-choice', 'ox-quiz', 'fill-in-blank', 'short-answer'];
+
+            for (let i = 0; i < count; i++) {
+                const targetType = type === 'mixed' ? mixedTypes[(i + round) % mixedTypes.length] : type;
+                const sentence = sentences[i % sentences.length];
+                const sWords = extractCleanNouns(sentence);
+
+                // 이전에 쓰지 않은 키워드를 우선 선택
+                const candidateWords = sWords.filter(w => !previousQuestionFingerprints.has(w));
+                const wordSource = candidateWords.length > 0 ? candidateWords : sWords;
+
+                const answerWord = wordSource.length > 0
+                    ? wordSource[(i + round) % wordSource.length]
+                    : keywordPool[(i + round) % keywordPool.length];
+
+                const blankedSentence = sentence.includes(answerWord)
+                    ? sentence.replace(answerWord, '[      ]')
+                    : `${sentence} → 핵심 개념: [      ]`;
+
+                if (targetType === 'ox-quiz') {
+                    const isTrue = Math.random() < 0.5;
+                    let statement = sentence;
+                    let explanation = `자료에 명시된 "${sentence}" 내용과 정확히 일치하므로 정답은 O입니다.`;
+                    if (!isTrue) {
+                        const wrongWord = keywordPool.find(k => k !== answerWord && !sentence.includes(k)) || '반대 개념';
+                        statement = sentence.includes(answerWord)
+                            ? sentence.replace(answerWord, wrongWord)
+                            : `${sentence} (단, 이는 원래 원리와 정반대로 작용한다.)`;
+                        explanation = `자료에서는 '${wrongWord}'이(가) 아니라 '${answerWord}'에 대해 설명하고 있으므로 거짓(X)입니다.`;
+                    }
+                    const tpl = oxTemplates[(i + round) % oxTemplates.length];
+                    questions.push({
+                        type: 'ox-quiz',
+                        question: tpl(statement),
+                        options: ['O', 'X'],
+                        answer: isTrue ? 'O' : 'X',
+                        explanation
+                    });
+                } else if (targetType === 'fill-in-blank') {
+                    questions.push({
+                        type: 'fill-in-blank',
+                        question: `핵심 개념 확인: 빈칸 [      ]에 들어갈 알맞은 용어를 입력하세요.\n"${blankedSentence}"`,
+                        options: [],
+                        answer: answerWord,
+                        explanation: `원문 "${sentence}"의 문맥상 빈칸에 들어갈 핵심 용어는 '${answerWord}'입니다.`
+                    });
+                } else if (targetType === 'short-answer') {
+                    questions.push({
+                        type: 'short-answer',
+                        question: `주관식 개념 인출: 다음 설명에서 [      ]에 해당하는 핵심어를 적어보세요.\n"${blankedSentence}"`,
+                        options: [],
+                        answer: answerWord,
+                        explanation: `제시된 설명("${sentence}")이 가리키는 핵심 개념은 '${answerWord}'입니다.`
+                    });
+                } else {
+                    const distractors = keywordPool.filter(k => k !== answerWord).sort(() => Math.random() - 0.5).slice(0, 3);
+                    while (distractors.length < 3) distractors.push(`비교 개념 ${distractors.length + 1}`);
+                    const options = [answerWord, ...distractors].sort(() => Math.random() - 0.5);
+                    const tpl = mcTemplates[(i + round) % mcTemplates.length];
+                    questions.push({
+                        type: 'multiple-choice',
+                        question: tpl(blankedSentence),
+                        options,
+                        answer: answerWord,
+                        explanation: `자료의 "${sentence}" 내용을 바탕으로 할 때, 가장 적절한 핵심어는 '${answerWord}'입니다.`
+                    });
+                }
+            }
+            return questions;
+        }
+
+        // =====================================================================
+        // 5. SCRATCHPAD / NOTE ENGINE (CANVAS + MEMO)
+        // =====================================================================
+        let isDrawing = false;
+        let penColor = '#1f2937';
+        let penWidth = 2.5;
+        let isEraser = false;
+
+        function initScratchpadCanvas() {
+            const canvas = document.getElementById('scratchCanvas');
+            if (!canvas) return;
+            const ctx = canvas.getContext('2d');
+
+            const resizeCanvas = () => {
+                const rect = canvas.parentElement.getBoundingClientRect();
+                if (rect.width === 0 || rect.height === 0) return;
+                const dpr = window.devicePixelRatio || 1;
+                const targetW = Math.round(rect.width * dpr);
+                const targetH = Math.round(rect.height * dpr);
+
+                // 크기가 변하지 않았으면 기존 그림을 지우지 않고 그대로 유지
+                if (canvas.width === targetW && canvas.height === targetH) return;
+
+                // 기존에 그린 내용이 있다면 백업 후 리사이즈 뒤 복원
+                let savedDataUrl = null;
+                if (canvas.width > 0 && canvas.height > 0) {
+                    savedDataUrl = canvas.toDataURL();
+                }
+
+                canvas.width = targetW;
+                canvas.height = targetH;
+                ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+                ctx.lineCap = 'round';
+                ctx.lineJoin = 'round';
+
+                if (savedDataUrl) {
+                    const img = new Image();
+                    img.onload = () => {
+                        ctx.drawImage(img, 0, 0, rect.width, rect.height);
+                    };
+                    img.src = savedDataUrl;
+                }
+            };
+
+            window.addEventListener('resize', () => {
+                if (!document.getElementById('scratchpadPanel').classList.contains('hidden')) {
+                    resizeCanvas();
+                }
+            });
+
+            canvas._resizeFn = resizeCanvas;
+
+            const getPos = (e) => {
+                const rect = canvas.getBoundingClientRect();
+                const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+                const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+                return {
+                    x: clientX - rect.left,
+                    y: clientY - rect.top
+                };
+            };
+
+            const startDraw = (e) => {
+                isDrawing = true;
+                const pos = getPos(e);
+                ctx.beginPath();
+                ctx.moveTo(pos.x, pos.y);
+            };
+
+            const draw = (e) => {
+                if (!isDrawing) return;
+                if (e.cancelable) e.preventDefault();
+                const pos = getPos(e);
+                if (isEraser) {
+                    ctx.globalCompositeOperation = 'destination-out';
+                    ctx.lineWidth = 18;
+                } else {
+                    ctx.globalCompositeOperation = 'source-over';
+                    ctx.strokeStyle = penColor;
+                    ctx.lineWidth = penWidth;
+                }
+                ctx.lineTo(pos.x, pos.y);
+                ctx.stroke();
+            };
+
+            const stopDraw = () => {
+                if (!isDrawing) return;
+                isDrawing = false;
+                ctx.closePath();
+                ctx.globalCompositeOperation = 'source-over';
+            };
+
+            canvas.addEventListener('mousedown', startDraw);
+            canvas.addEventListener('mousemove', draw);
+            window.addEventListener('mouseup', stopDraw);
+
+            canvas.addEventListener('touchstart', startDraw, { passive: false });
+            canvas.addEventListener('touchmove', draw, { passive: false });
+            canvas.addEventListener('touchend', stopDraw);
+        }
+
+        function toggleScratchpad() {
+            const panel = document.getElementById('scratchpadPanel');
+            const splitContainer = document.getElementById('playerSplitContainer');
+            const stageWrapper = document.getElementById('questionStageWrapper');
+            const isHidden = panel.classList.contains('hidden');
+
+            panel.classList.toggle('hidden');
+
+            if (isHidden) {
+                splitContainer.classList.remove('max-w-2xl');
+                splitContainer.classList.add('max-w-5xl', 'lg:flex-row', 'lg:items-start');
+                stageWrapper.classList.remove('justify-center');
+                stageWrapper.classList.add('justify-start', 'pt-1');
+
+                const canvas = document.getElementById('scratchCanvas');
+                if (canvas && canvas._resizeFn) {
+                    requestAnimationFrame(() => canvas._resizeFn());
+                }
+            } else {
+                splitContainer.classList.add('max-w-2xl');
+                splitContainer.classList.remove('max-w-5xl', 'lg:flex-row', 'lg:items-start');
+                stageWrapper.classList.add('justify-center');
+                stageWrapper.classList.remove('justify-start', 'pt-1');
+            }
+        }
+
+        function switchPadMode(mode) {
+            const drawArea = document.getElementById('padDrawArea');
+            const textArea = document.getElementById('padTextArea');
+            const drawBtn = document.getElementById('padModeDrawBtn');
+            const textBtn = document.getElementById('padModeTextBtn');
+            const drawTools = document.getElementById('drawToolsBar');
+
+            if (mode === 'draw') {
+                drawArea.classList.remove('hidden');
+                textArea.classList.add('hidden');
+                drawTools.classList.remove('hidden');
+                drawBtn.className = 'px-2.5 py-1 rounded-lg bg-amber-500 text-white text-xs font-bold';
+                textBtn.className = 'px-2.5 py-1 rounded-lg bg-white text-amber-800 border border-amber-200 text-xs font-bold';
+                const canvas = document.getElementById('scratchCanvas');
+                if (canvas && canvas._resizeFn) {
+                    requestAnimationFrame(() => canvas._resizeFn());
+                }
+            } else {
+                drawArea.classList.add('hidden');
+                textArea.classList.remove('hidden');
+                drawTools.classList.add('hidden');
+                textBtn.className = 'px-2.5 py-1 rounded-lg bg-amber-500 text-white text-xs font-bold';
+                drawBtn.className = 'px-2.5 py-1 rounded-lg bg-white text-amber-800 border border-amber-200 text-xs font-bold';
+            }
+        }
+
+        function setPenColor(color) {
+            isEraser = false;
+            penColor = color;
+            penWidth = 2.5;
+        }
+
+        function setPenEraser() {
+            isEraser = true;
+        }
+
+        function clearScratchpad() {
+            const canvas = document.getElementById('scratchCanvas');
+            if (canvas) {
+                const ctx = canvas.getContext('2d');
+                ctx.save();
+                ctx.setTransform(1, 0, 0, 1, 0, 0);
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                ctx.restore();
+            }
+            const textInput = document.getElementById('scratchTextInput');
+            if (textInput) textInput.value = '';
+        }
+
+        // =====================================================================
+        // 6. DUOLINGO INTERACTIVE PLAYER ENGINE
+        // =====================================================================
+        function startDuolingoPlayer(questions) {
+            activeQueue = [...questions];
+            wrongQuestions = [];
+            currentIndex = 0;
+            hearts = 5;
+            streak = 0;
+            maxStreak = 0;
+            correctCount = 0;
+
+            document.getElementById('creatorView').classList.add('hidden');
+            document.getElementById('completionView').classList.add('hidden');
+            document.getElementById('worksheetView').classList.add('hidden');
+            document.getElementById('mainNav').classList.add('hidden');
+            document.getElementById('playerView').classList.remove('hidden');
+
+            updatePlayerHUD();
+            renderCurrentQuestion();
+        }
+
+        function updatePlayerHUD() {
+            const progress = activeQueue.length > 0 ? Math.round((currentIndex / activeQueue.length) * 100) : 0;
+            document.getElementById('progressBarFill').style.width = `${progress}%`;
+            document.getElementById('streakValue').textContent = streak;
+            document.getElementById('heartsValue').textContent = hearts;
+        }
+
+        function renderCurrentQuestion() {
+            const q = activeQueue[currentIndex];
+            if (!q) return;
+
+            selectedChoice = null;
+            isAnswered = false;
+
+            // 연습장 자동 지우기 옵션 확인
+            if (currentIndex > 0 && document.getElementById('autoClearPadCheck')?.checked) {
+                clearScratchpad();
+            }
+
+            // 하단 피드백 바 초기화
+            const footer = document.getElementById('playerFooter');
+            footer.className = 'border-t-2 border-gray-200 bg-white transition-colors duration-300';
+            document.getElementById('checkActionBar').classList.remove('hidden');
+            document.getElementById('feedbackBar').classList.add('hidden');
+            const checkBtn = document.getElementById('checkAnswerBtn');
+            checkBtn.disabled = true;
+
+            // 배지 및 질문 표시
+            const typeLabels = {
+                'multiple-choice': '객관식 선택',
+                'ox-quiz': 'OX 퀴즈',
+                'fill-in-blank': '빈칸 채우기',
+                'short-answer': '단답형 입력'
+            };
+            document.getElementById('playerQNumber').textContent = `문제 ${currentIndex + 1} / ${activeQueue.length}`;
+            document.getElementById('playerQTypeBadge').textContent = typeLabels[q.type] || '퀴즈';
+
+            const qTextEl = document.getElementById('playerQuestionText');
+            qTextEl.textContent = q.question;
+
+            const answerArea = document.getElementById('playerAnswerArea');
+            answerArea.innerHTML = '';
+
+            if (q.type === 'multiple-choice' && Array.isArray(q.options) && q.options.length > 0) {
+                q.options.forEach((opt, idx) => {
+                    const btn = document.createElement('button');
+                    btn.type = 'button';
+                    btn.className = 'choice-card w-full p-4 bg-white rounded-2xl text-left font-bold text-gray-800 flex items-center gap-3.5 cursor-pointer';
+                    btn.dataset.value = opt;
+                    btn.innerHTML = `
+                        <span class="w-8 h-8 rounded-xl border-2 border-gray-200 flex items-center justify-center text-xs font-display font-black text-gray-500 flex-shrink-0">${idx + 1}</span>
+                        <span class="flex-grow text-sm sm:text-base">${opt}</span>
+                    `;
+                    btn.addEventListener('click', () => selectChoiceCard(btn, opt));
+                    answerArea.appendChild(btn);
+                });
+            } else if (q.type === 'ox-quiz') {
+                const grid = document.createElement('div');
+                grid.className = 'grid grid-cols-2 gap-4 pt-2';
+                const oxItems = [
+                    { val: 'O', label: 'O (그렇다)', color: 'text-[#1cb0f6]' },
+                    { val: 'X', label: 'X (아니다)', color: 'text-[#ff4b4b]' }
+                ];
+                oxItems.forEach((item, idx) => {
+                    const btn = document.createElement('button');
+                    btn.type = 'button';
+                    btn.className = 'choice-card p-6 bg-white rounded-2xl text-center font-display font-black flex flex-col items-center justify-center gap-2 cursor-pointer';
+                    btn.dataset.value = item.val;
+                    btn.innerHTML = `
+                        <span class="text-4xl ${item.color}">${item.val}</span>
+                        <span class="text-xs font-bold text-gray-500">${idx + 1}. ${item.label}</span>
+                    `;
+                    btn.addEventListener('click', () => selectChoiceCard(btn, item.val));
+                    grid.appendChild(btn);
+                });
+                answerArea.appendChild(grid);
+            } else {
+                const wrapper = document.createElement('div');
+                wrapper.className = 'pt-2';
+                const input = document.createElement('input');
+                input.type = 'text';
+                input.id = 'playerTextInput';
+                input.autocomplete = 'off';
+                input.placeholder = '정답을 입력하고 Enter 또는 확인하기를 누르세요...';
+                input.className = 'w-full p-4 bg-gray-50 border-2 border-gray-200 border-b-4 rounded-2xl font-bold text-base text-gray-900 focus:bg-white focus:border-[#1cb0f6] outline-none transition';
+                input.addEventListener('input', () => {
+                    selectedChoice = input.value.trim();
+                    checkBtn.disabled = !selectedChoice;
+                });
+                input.addEventListener('keydown', (e) => {
+                    if (e.key === 'Enter' && !isAnswered && input.value.trim()) {
+                        checkCurrentAnswer();
+                    }
+                });
+                wrapper.appendChild(input);
+                answerArea.appendChild(wrapper);
+                setTimeout(() => input.focus(), 50);
+            }
+
+            // 애니메이션 재트리거 및 수식 렌더링
+            const stage = document.getElementById('questionStage');
+            stage.classList.remove('animate-pop');
+            void stage.offsetWidth;
+            stage.classList.add('animate-pop');
+
+            renderMathInElementSafe(document.getElementById('questionStage'));
+        }
+
+        function selectChoiceCard(cardEl, value) {
+            if (isAnswered) return;
+            selectedChoice = value;
+            document.querySelectorAll('#playerAnswerArea .choice-card').forEach(el => {
+                el.classList.remove('selected');
+            });
+            cardEl.classList.add('selected');
+            document.getElementById('checkAnswerBtn').disabled = false;
+        }
+
+        function normalizeAnswer(str) {
+            return String(str || '')
+                .replace(/\$/g, '')
+                .replace(/\s+/g, '')
+                .toLowerCase();
+        }
+
+        function checkCurrentAnswer() {
+            if (isAnswered || !selectedChoice) return;
+            isAnswered = true;
+
+            const q = activeQueue[currentIndex];
+            const isCorrect = normalizeAnswer(selectedChoice) === normalizeAnswer(q.answer);
+
+            // 선택지 카드 잠금 및 정/오답 하이라이트
+            document.querySelectorAll('#playerAnswerArea .choice-card').forEach(el => {
+                el.classList.add('locked');
+                const val = el.dataset.value;
+                if (normalizeAnswer(val) === normalizeAnswer(q.answer)) {
+                    el.classList.add('correct');
+                } else if (normalizeAnswer(val) === normalizeAnswer(selectedChoice) && !isCorrect) {
+                    el.classList.add('wrong');
+                }
+            });
+
+            const textInput = document.getElementById('playerTextInput');
+            if (textInput) {
+                textInput.disabled = true;
+                textInput.classList.add(isCorrect ? 'border-[#58cc02]' : 'border-[#ff4b4b]');
+                textInput.classList.add(isCorrect ? 'bg-emerald-50' : 'bg-red-50');
+            }
+
+            showAnswerFeedback(isCorrect, q);
+        }
+
+        function skipQuestion() {
+            if (isAnswered) return;
+            isAnswered = true;
+            const q = activeQueue[currentIndex];
+            document.querySelectorAll('#playerAnswerArea .choice-card').forEach(el => {
+                el.classList.add('locked');
+                if (normalizeAnswer(el.dataset.value) === normalizeAnswer(q.answer)) {
+                    el.classList.add('correct');
+                }
+            });
+            showAnswerFeedback(false, q, true);
+        }
+
+        function showAnswerFeedback(isCorrect, q, isSkipped = false) {
+            const footer = document.getElementById('playerFooter');
+            const feedbackBar = document.getElementById('feedbackBar');
+            const checkActionBar = document.getElementById('checkActionBar');
+            const icon = document.getElementById('feedbackIcon');
+            const title = document.getElementById('feedbackTitle');
+            const correctAnsEl = document.getElementById('feedbackCorrectAns');
+            const expEl = document.getElementById('feedbackExplanation');
+            const nextBtn = document.getElementById('nextQuestionBtn');
+
+            checkActionBar.classList.add('hidden');
+            feedbackBar.classList.remove('hidden');
+
+            if (isCorrect) {
+                playSound('correct');
+                correctCount++;
+                streak++;
+                if (streak > maxStreak) maxStreak = streak;
+
+                footer.className = 'border-t-2 border-[#b8f28b] bg-[#d7ffb8] text-[#46a302] transition-colors duration-300';
+                icon.textContent = '✓';
+                icon.className = 'w-12 h-12 rounded-full bg-[#58cc02] text-white flex items-center justify-center text-2xl font-black flex-shrink-0 shadow-sm';
+                title.textContent = streak >= 3 ? `대단해요! ${streak}연속 정답! 🔥` : '정답입니다! 🎉';
+                correctAnsEl.classList.add('hidden');
+                nextBtn.className = 'duo-btn w-full sm:w-auto sm:min-w-[180px] px-8 py-3.5 bg-[#58cc02] hover:bg-[#61e002] border-[#46a302] font-display font-black text-base sm:text-lg rounded-2xl text-white';
+            } else {
+                playSound('wrong');
+                streak = 0;
+                if (hearts > 0) hearts--;
+                if (!wrongQuestions.includes(q)) wrongQuestions.push(q);
+
+                footer.className = 'border-t-2 border-[#ffb8b8] bg-[#ffdfe0] text-[#ea2b2b] transition-colors duration-300';
+                icon.textContent = '✕';
+                icon.className = 'w-12 h-12 rounded-full bg-[#ff4b4b] text-white flex items-center justify-center text-2xl font-black flex-shrink-0 shadow-sm';
+                title.textContent = isSkipped ? '문제를 건너뛰었어요' : '아쉬워요! 다시 확인해볼까요?';
+                correctAnsEl.textContent = `정답: ${q.answer}`;
+                correctAnsEl.classList.remove('hidden');
+                nextBtn.className = 'duo-btn w-full sm:w-auto sm:min-w-[180px] px-8 py-3.5 bg-[#ff4b4b] hover:bg-[#ff6161] border-[#ea2b2b] font-display font-black text-base sm:text-lg rounded-2xl text-white';
+            }
+
+            expEl.textContent = q.explanation || '';
+            nextBtn.textContent = (currentIndex === activeQueue.length - 1) ? '결과 확인하기' : '계속하기';
+
+            updatePlayerHUD();
+            renderMathInElementSafe(feedbackBar);
+        }
+
+        function nextQuestion() {
+            currentIndex++;
+            if (currentIndex >= activeQueue.length) {
+                finishLesson();
+            } else {
+                renderCurrentQuestion();
+            }
+        }
+
+        function finishLesson() {
+            playSound('complete');
+            document.getElementById('progressBarFill').style.width = '100%';
+
+            const total = activeQueue.length;
+            const accuracy = total > 0 ? Math.round((correctCount / total) * 100) : 0;
+            const xp = correctCount * 10 + (accuracy === 100 ? 20 : 0);
+
+            document.getElementById('statXP').textContent = `+${xp} XP`;
+            document.getElementById('statAccuracy').textContent = `${accuracy}%`;
+            document.getElementById('statStreak').textContent = `${maxStreak}연속`;
+
+            const retryBtn = document.getElementById('retryWrongBtn');
+            if (wrongQuestions.length > 0) {
+                document.getElementById('wrongCountBadge').textContent = wrongQuestions.length;
+                retryBtn.classList.remove('hidden');
+            } else {
+                retryBtn.classList.add('hidden');
+            }
+
+            switchView('completion');
+        }
+
+        function retryWrongQuestions() {
+            if (wrongQuestions.length === 0) return;
+            startDuolingoPlayer([...wrongQuestions]);
+        }
+
+        // 키보드 단축키 지원 (1~4 선택, Enter 확인/계속하기)
+        document.addEventListener('keydown', (e) => {
+            const playerView = document.getElementById('playerView');
+            if (playerView.classList.contains('hidden')) return;
+            if (document.activeElement && ['INPUT', 'TEXTAREA'].includes(document.activeElement.tagName)) return;
+
+            if (!isAnswered && ['1', '2', '3', '4'].includes(e.key)) {
+                const cards = document.querySelectorAll('#playerAnswerArea .choice-card');
+                const idx = parseInt(e.key, 10) - 1;
+                if (cards[idx]) cards[idx].click();
+            } else if (e.key === 'Enter') {
+                e.preventDefault();
+                if (!isAnswered && selectedChoice) {
+                    checkCurrentAnswer();
+                } else if (isAnswered) {
+                    nextQuestion();
+                }
+            }
+        });
+
+        // =====================================================================
+        // 7. VIEW SWITCHING, MODALS & WORKSHEET VIEW
+        // =====================================================================
+        function confirmExitPlayer() {
+            document.getElementById('exitModal').classList.remove('hidden');
+        }
+
+        function closeExitModal() {
+            document.getElementById('exitModal').classList.add('hidden');
+        }
+
+        function confirmExitNow() {
+            closeExitModal();
+            switchView('creator');
+        }
+
+        function switchView(viewName) {
+            document.getElementById('creatorView').classList.add('hidden');
+            document.getElementById('playerView').classList.add('hidden');
+            document.getElementById('completionView').classList.add('hidden');
+            document.getElementById('worksheetView').classList.add('hidden');
+            document.getElementById('mainNav').classList.remove('hidden');
+
+            if (viewName === 'creator') {
+                document.getElementById('creatorView').classList.remove('hidden');
+            } else if (viewName === 'completion') {
+                document.getElementById('completionView').classList.remove('hidden');
+            } else if (viewName === 'worksheet') {
+                renderWorksheet();
+                document.getElementById('worksheetView').classList.remove('hidden');
+            }
+        }
+
+        document.getElementById('openWorksheetNavBtn').addEventListener('click', () => {
+            if (allQuestions.length > 0) switchView('worksheet');
+        });
+
+        function renderWorksheet() {
+            const container = document.getElementById('worksheetContainer');
+            container.innerHTML = '';
+
+            allQuestions.forEach((q, idx) => {
+                const card = document.createElement('div');
+                card.className = 'worksheet-card p-5 rounded-2xl border-2 border-gray-200 bg-gray-50/40 space-y-3';
+
+                let optionsHtml = '';
+                if (Array.isArray(q.options) && q.options.length > 0) {
+                    optionsHtml = `<div class="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
+                        ${q.options.map((opt, i) => `
+                            <div class="p-2.5 bg-white rounded-xl border border-gray-200 text-sm font-medium text-gray-700">
+                                <span class="font-bold text-gray-400 mr-1.5">${i + 1}.</span>${opt}
+                            </div>
+                        `).join('')}
+                    </div>`;
+                }
+
+                card.innerHTML = `
+                    <div class="flex items-start gap-2.5">
+                        <span class="px-2.5 py-0.5 rounded-lg bg-[#58cc02] text-white font-display font-black text-xs mt-0.5">Q${idx + 1}</span>
+                        <p class="font-bold text-gray-900 text-base leading-relaxed whitespace-pre-line">${q.question}</p>
+                    </div>
+                    ${optionsHtml}
+                    <div class="worksheet-ans-box ${worksheetAnswersVisible ? '' : 'hidden'} p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-sm space-y-1">
+                        <div class="font-extrabold text-emerald-800">정답: ${q.answer}</div>
+                        <div class="text-xs text-emerald-700 leading-relaxed">${q.explanation}</div>
+                    </div>
+                `;
+                container.appendChild(card);
+            });
+
+            renderMathInElementSafe(container);
+        }
+
+        function toggleWorksheetAnswers() {
+            worksheetAnswersVisible = !worksheetAnswersVisible;
+            const btn = document.getElementById('toggleWorksheetAnsBtn');
+            btn.textContent = worksheetAnswersVisible ? '정답 모두 숨기기' : '정답 모두 보기';
+            document.querySelectorAll('.worksheet-ans-box').forEach(el => {
+                el.classList.toggle('hidden', !worksheetAnswersVisible);
+            });
+        }
+
+        function copyWorksheetText() {
+            if (!allQuestions.length) return;
+            const lines = allQuestions.map((q, idx) => {
+                const opts = (q.options && q.options.length)
+                    ? '\n' + q.options.map((o, i) => `  ${i + 1}) ${o}`).join('\n')
+                    : '';
+                return `[문제 ${idx + 1}] ${q.question}${opts}\n정답: ${q.answer}\n해설: ${q.explanation}`;
+            });
+            const fullText = lines.join('\n\n------------------------------\n\n');
+
+            const tempArea = document.createElement('textarea');
+            tempArea.value = fullText;
+            document.body.appendChild(tempArea);
+            tempArea.select();
+            try {
+                document.execCommand('copy');
+                showToast('전체 문제지와 정답·해설이 클립보드에 복사되었습니다!');
+            } catch (e) {
+                showToast('복사에 실패했습니다.');
+            }
+            document.body.removeChild(tempArea);
+        }
+
+        // =====================================================================
+        // 8. STATUS & TOAST HELPERS
+        // =====================================================================
+        function showStatus(msg, type = 'info') {
+            statusMsg.textContent = msg;
+            statusMsg.classList.remove('hidden', 'bg-sky-50', 'text-[#1899d6]', 'border-sky-200', 'bg-red-50', 'text-red-600', 'border-red-200');
+            if (type === 'error') {
+                statusMsg.classList.add('bg-red-50', 'text-red-600', 'border-red-200');
+            } else {
+                statusMsg.classList.add('bg-sky-50', 'text-[#1899d6]', 'border-sky-200');
+            }
+        }
+
+        function hideStatus() {
+            statusMsg.classList.add('hidden');
+        }
+
+        let toastTimer = null;
+        function showToast(msg) {
+            const toast = document.getElementById('toast');
+            toast.textContent = msg;
+            toast.classList.remove('opacity-0');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                toast.classList.add('opacity-0');
+            }, 2600);
+        }
+
+        // 페이지 로드 시 연습장 캔버스 초기화
+        window.addEventListener('DOMContentLoaded', () => {
+            initScratchpadCanvas();
+        });
+    </script>
+</body>
+</html>
